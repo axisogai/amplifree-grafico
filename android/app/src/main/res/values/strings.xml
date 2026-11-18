@@ -165,6 +165,7 @@
     <string name="save_replaces">This replaces \"%1$s\" in slot %2$d. You can undo it straight after.</string>
     <string name="save_confirm">SAVE</string>
     <string name="graphic_enable_description">%1$s on or off</string>
+    <string name="graphic_based_on">Based on: %1$s</string>
     <string name="graphic_no_knobs">No knobs on this block</string>
     <string name="graphic_more_options">More options (list view)</string>
     <string name="editor_view_list">List view</string>
