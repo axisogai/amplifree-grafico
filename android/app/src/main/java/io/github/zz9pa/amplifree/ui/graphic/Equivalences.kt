@@ -160,4 +160,8 @@ object Equivalences {
             else -> null
         }
     }
+
+    /** Web address of an image search for [original], to look at the real equipment in the browser. */
+    fun imageSearchUrl(original: String): String =
+        "https://www.google.com/search?tbm=isch&q=" + java.net.URLEncoder.encode(original, "UTF-8")
 }

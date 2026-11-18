@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -226,7 +227,7 @@ fun GraphicEditor(
 
     val tiles = chain.map { b ->
         Tile(b.symbol, BlockInfo.caption(b.symbol), b.flow, enableOf(b.symbol)?.record?.asBool,
-            GearStyle.forBlock(b.symbol, ModelFamilies.family(b.symbol, b.flow)))
+            ModelLooks.styleFor(b.symbol, b.flow))
     }
 
     Column(modifier.fillMaxWidth().testTag("graphic_editor")) {
@@ -238,7 +239,7 @@ fun GraphicEditor(
                 revision = revision,
                 isConnected = isConnected,
                 paramInfo = paramInfo,
-                style = GearStyle.forBlock(current.symbol, ModelFamilies.family(current.symbol, current.flow)),
+                style = ModelLooks.styleFor(current.symbol, current.flow),
                 canPickModel = canPickModel(current.symbol),
                 onPickModel = { onPickModel(current.symbol) },
                 onSetFloat = onSetFloat,
@@ -275,6 +276,10 @@ private fun BlockPanel(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("block_panel_${block.symbol}")
     ) {
         Column(Modifier.padding(14.dp)) {
+            ArtKinds.forBlock(block.symbol, block.flow)?.let { kind ->
+                GearArt(kind, style, Modifier.align(Alignment.CenterHorizontally).height(84.dp).testTag("panel_art"))
+                Spacer(Modifier.height(8.dp))
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val title = block.flow?.let { ModelNames.name(it) } ?: BlockInfo.caption(block.symbol)
                 Text(
@@ -300,6 +305,21 @@ private fun BlockPanel(
                             .testTag("panel_enable")
                     )
                 }
+            }
+            Equivalences.original(block.symbol, block.flow)?.let { original ->
+                Text(
+                    stringResource(R.string.graphic_based_on, original),
+                    color = style.label.c().copy(alpha = 0.8f), fontSize = 13.sp,
+                    modifier = Modifier.testTag("panel_original")
+                )
+                val uriHandler = LocalUriHandler.current
+                Text(
+                    stringResource(R.string.graphic_view_photo), color = Color(0xFFF2A93B), fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.heightIn(min = MinTouchTarget).wrapContentHeight(Alignment.CenterVertically)
+                        .clickable(role = Role.Button) { uriHandler.openUri(Equivalences.imageSearchUrl(original)) }
+                        .testTag("view_photo")
+                )
             }
             Spacer(Modifier.height(8.dp))
             if (floats.isEmpty()) {
