@@ -290,12 +290,13 @@ private fun BlockPanel(
                 )
                 if (enable != null) {
                     var on by rememberSaveable(block.symbol, revision) { mutableStateOf(enable.record.asBool) }
+                    val enableDescription = stringResource(R.string.graphic_enable_description, BlockInfo.caption(block.symbol))
                     Switch(
                         checked = on,
                         onCheckedChange = { on = it; enable.record.setBool(it); onSetEnable(enable, it) },
                         enabled = isConnected,
                         colors = SwitchDefaults.colors(checkedThumbColor = style.pointer.c(), checkedTrackColor = style.plateEdge.c()),
-                        modifier = Modifier.semantics { contentDescription = stringResource(R.string.graphic_enable_description, BlockInfo.caption(block.symbol)) }
+                        modifier = Modifier.semantics { contentDescription = enableDescription }
                             .testTag("panel_enable")
                     )
                 }
