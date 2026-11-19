@@ -178,7 +178,8 @@ fun SignalChainEditorScreen(
             current = blocks.firstOrNull { it.symbol == sym }?.flow,
             options = modelChoices(sym),
             onPick = { m -> picking = null; onSwapModel(sym, m) },
-            onDismiss = { picking = null }
+            onDismiss = { picking = null },
+            block = sym
         )
     }
 
