@@ -1,7 +1,11 @@
 package io.github.zz9pa.amplifree
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.ClipboardManager
+import android.net.Uri
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -52,8 +56,19 @@ import io.github.zz9pa.amplifree.ui.theme.*
 class MainActivity : ComponentActivity() {
     private val viewModel: AmplifreeViewModel by viewModels()
 
+    /** A tone shared or opened from another app, waiting for the screen to check it and ask the person. */
+    private val incoming = androidx.compose.runtime.mutableStateOf<Intent?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        incoming.value = intent
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Only a fresh start counts: after a rotation the same intent must not ask again.
+        if (savedInstanceState == null) incoming.value = intent
         // The app is dark only: light system-bar icons keep the clock and battery readable even
         // when the phone itself is in light mode.
         enableEdgeToEdge(
@@ -151,6 +166,34 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                // A tone found in text (copied or shared): checked, then shown for confirmation.
+                val offerTone: (String?) -> Unit = { raw ->
+                    val json = raw?.let { io.github.zz9pa.amplifree.ui.graphic.ToneText.extract(it) }
+                    when (val r = json?.let { parseToneText(it) }) {
+                        is ToneFile.Parsed.Ok -> pendingTone = json
+                        is ToneFile.Parsed.Refused -> Toast.makeText(context, r.reason, Toast.LENGTH_LONG).show()
+                        null -> Toast.makeText(context, R.string.paste_nothing, Toast.LENGTH_LONG).show()
+                    }
+                }
+                val pasteTone: () -> Unit = {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    val clip = cm.primaryClip
+                    offerTone(if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(context).toString() else null)
+                }
+                val shared = incoming.value
+                androidx.compose.runtime.LaunchedEffect(shared) {
+                    val i = shared ?: return@LaunchedEffect
+                    incoming.value = null
+                    val uri: Uri? = when (i.action) {
+                        Intent.ACTION_VIEW -> i.data
+                        Intent.ACTION_SEND -> androidx.core.content.IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)
+                        else -> return@LaunchedEffect
+                    }
+                    val text = if (uri != null) withContext(Dispatchers.IO) {
+                        runCatching { context.contentResolver.openInputStream(uri)!!.use { ToneFile.readLimited(it) } }.getOrNull()
+                    } else i.getStringExtra(Intent.EXTRA_TEXT)
+                    offerTone(text)
+                }
                 val screenStates = rememberSaveableStateHolder()
 
                 BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -212,6 +255,7 @@ class MainActivity : ComponentActivity() {
                                             masterVolume = masterVolume,
                                             onMasterVolume = { v -> hw.setMasterVolume(v) },
                                             onSwapModel = { b, m -> hw.swapModel(b, m) },
+                                            onPasteTone = pasteTone,
                                             visual = true,
                                             onImportTone = { importLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
                                             onExportTone = {

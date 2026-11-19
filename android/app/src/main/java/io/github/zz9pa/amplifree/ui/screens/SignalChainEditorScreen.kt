@@ -154,6 +154,8 @@ fun SignalChainEditorScreen(
     onSwapModel: (block: String, model: String) -> Unit = { _, _ -> },
     onImportTone: () -> Unit = {},
     onExportTone: () -> Unit = {},
+    /** Apply a tone copied from somewhere else (a chat, for instance). */
+    onPasteTone: () -> Unit = {},
     /** A newly loaded tone starts with its cards folded, so a stray touch while scrolling cannot change it. */
     initiallyCollapsed: Boolean = true,
     /** Start in the graphic view (knobs on a faceplate) instead of the list of cards. The user can switch. */
@@ -174,7 +176,17 @@ fun SignalChainEditorScreen(
     val routing = blocks.firstOrNull { it.symbol == ROUTING }
     val chain = blocks.filter { it.symbol != ROUTING }
 
-    if (askAi) AiToneDialog(onDismiss = { askAi = false })
+    if (askAi) {
+        // The tone as loaded now, in the same open format as Export, compacted for the request.
+        val toneJson = remember(preset, revision) {
+            try {
+                org.json.JSONObject(
+                    io.github.zz9pa.amplifree.bluetooth.ToneFile.fromPreset(preset, symbolName).toJson()
+                ).toString()
+            } catch (e: Exception) { null }
+        }
+        AiToneDialog(toneJson = toneJson, onDismiss = { askAi = false })
+    }
 
     picking?.let { sym ->
         ModelPickerDialog(
@@ -376,7 +388,8 @@ fun SignalChainEditorScreen(
                 onReload = onReload,
                 onImportTone = onImportTone,
                 onExportTone = onExportTone,
-                onAiTone = { askAi = true }
+                onAiTone = { askAi = true },
+                onPasteTone = onPasteTone
             )
         }
 
@@ -639,7 +652,8 @@ private fun EditorFooter(
     onReload: () -> Unit,
     onImportTone: () -> Unit,
     onExportTone: () -> Unit,
-    onAiTone: () -> Unit
+    onAiTone: () -> Unit,
+    onPasteTone: () -> Unit
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -675,23 +689,33 @@ private fun EditorFooter(
                 AmpOutlinedButton(stringResource(R.string.editor_browse_tones), onOpenPresets, Modifier.weight(1f))
                 AmpOutlinedButton(stringResource(R.string.editor_reload), onReload, Modifier.weight(1f), enabled = isConnected)
             }
-            ToneShareRow(isConnected, onImportTone, onExportTone, onAiTone)
+            ToneShareRow(isConnected, onImportTone, onExportTone, onAiTone, onPasteTone)
         } else {
             actions(Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 AmpOutlinedButton(stringResource(R.string.editor_browse_tones), onOpenPresets, Modifier.weight(1f))
                 AmpOutlinedButton(stringResource(R.string.editor_reload), onReload, Modifier.weight(1f), enabled = isConnected)
             }
-            ToneShareRow(isConnected, onImportTone, onExportTone, onAiTone)
+            ToneShareRow(isConnected, onImportTone, onExportTone, onAiTone, onPasteTone)
         }
     }
 }
 
 /** Share a tone as a file, or apply one someone else shared. */
 @Composable
-private fun ToneShareRow(isConnected: Boolean, onImportTone: () -> Unit, onExportTone: () -> Unit, onAiTone: () -> Unit) {
-    AmpOutlinedButton(stringResource(R.string.editor_ai_tone), onAiTone,
-        Modifier.fillMaxWidth().testTag("ai_tone"))
+private fun ToneShareRow(
+    isConnected: Boolean,
+    onImportTone: () -> Unit,
+    onExportTone: () -> Unit,
+    onAiTone: () -> Unit,
+    onPasteTone: () -> Unit
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        AmpOutlinedButton(stringResource(R.string.editor_ai_tone), onAiTone,
+            Modifier.weight(1f).testTag("ai_tone"))
+        AmpOutlinedButton(stringResource(R.string.editor_paste_tone), onPasteTone,
+            Modifier.weight(1f).testTag("paste_tone"), enabled = isConnected)
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
         AmpOutlinedButton(stringResource(R.string.editor_import_tone), onImportTone,
             Modifier.weight(1f).testTag("import_tone"), enabled = isConnected)

@@ -23,11 +23,12 @@ import io.github.zz9pa.amplifree.ui.theme.AmpTextSecondary
 
 /**
  * Asks which song or artist, then opens Claude with the request typed in. The request is also copied,
- * so it can be pasted if the browser or the Claude app does not fill it in. Nothing is sent from here:
+ * so it can be pasted if the browser or the Claude app does not fill it in. [toneJson] is the tone now
+ * loaded, attached as the template so Claude does not have to ask for one. Nothing is sent from here:
  * the person sends the message in Claude.
  */
 @Composable
-fun AiToneDialog(onDismiss: () -> Unit) {
+fun AiToneDialog(toneJson: String? = null, onDismiss: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val clipboard = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
@@ -51,8 +52,8 @@ fun AiToneDialog(onDismiss: () -> Unit) {
             TextButton(
                 enabled = ready,
                 onClick = {
-                    clipboard.setText(AnnotatedString(AiPrompt.build(query)))
-                    uriHandler.openUri(AiPrompt.url(query))
+                    clipboard.setText(AnnotatedString(AiPrompt.build(query, toneJson)))
+                    uriHandler.openUri(AiPrompt.url(query, toneJson))
                     onDismiss()
                 },
                 modifier = Modifier.testTag("ai_open")

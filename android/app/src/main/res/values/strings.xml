@@ -167,6 +167,8 @@
     <string name="graphic_enable_description">%1$s on or off</string>
     <string name="graphic_based_on">Based on: %1$s</string>
     <string name="graphic_view_photo">See photos of the original (opens browser)</string>
+    <string name="editor_paste_tone">Paste tone</string>
+    <string name="paste_nothing">No tone found in what was copied.</string>
     <string name="editor_ai_tone">Search tone with AI</string>
     <string name="ai_tone_title">Search tone with AI</string>
     <string name="ai_tone_hint">Opens Claude with the request typed in. Send it there and import the file it makes. The request is also copied.</string>
