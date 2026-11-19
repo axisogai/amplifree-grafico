@@ -29,6 +29,7 @@ import androidx.compose.ui.window.Dialog
 import io.github.zz9pa.amplifree.R
 import io.github.zz9pa.amplifree.ui.ModelNames
 import io.github.zz9pa.amplifree.ui.components.AmpOutlinedButton
+import io.github.zz9pa.amplifree.ui.graphic.Equivalences
 import io.github.zz9pa.amplifree.ui.theme.*
 
 /**
@@ -41,10 +42,18 @@ fun ModelPickerDialog(
     current: String?,
     options: List<String>,
     onPick: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** The block being edited ("Amp", "FX1", ...); lets each model show the equipment it is based on. */
+    block: String? = null
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    val shown = remember(options, query) { options.filter { ModelNames.matches(it, query) } }
+    val shown = remember(options, query, block) {
+        options.filter { m ->
+            ModelNames.matches(m, query) ||
+                (block != null && query.isNotBlank() &&
+                    Equivalences.original(block, m)?.contains(query.trim(), ignoreCase = true) == true)
+        }
+    }
     val pickAction = stringResource(R.string.picker_choose_action)
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -96,9 +105,15 @@ fun ModelPickerDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(ModelNames.name(m), color = AmpTextPrimary,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.weight(1f))
+                                val original = block?.let { Equivalences.original(it, m) }
+                                Column(Modifier.weight(1f)) {
+                                    Text(ModelNames.name(m), color = AmpTextPrimary,
+                                        style = MaterialTheme.typography.bodyMedium)
+                                    if (original != null) {
+                                        Text(original, color = AmpTextSecondary,
+                                            style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
                                 if (isCurrent) {
                                     Icon(Icons.Default.Check,
                                         contentDescription = stringResource(R.string.picker_current), tint = AmpGold)
