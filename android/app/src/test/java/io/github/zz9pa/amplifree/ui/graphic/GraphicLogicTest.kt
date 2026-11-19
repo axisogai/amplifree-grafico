@@ -30,3 +30,23 @@ class GraphicLogicTest {
         assertNotSame(GearStyle.DEFAULT, GearStyle.forBlock("Amp", "High Gain"))
     }
 }
+
+class ArtKindsTest {
+    @Test fun kinds() {
+        assertEquals("COMBO", ArtKinds.forBlock("Amp", "BlackfaceLux"))
+        assertEquals("HEAD", ArtKinds.forBlock("Amp", "BritPlexiLead100"))
+        assertEquals("PEDAL", ArtKinds.forBlock("FX1", "Screamer"))
+        assertEquals("CAB4", ArtKinds.forBlock("StudioCab", "4x12BritV30Studio57OnAxis"))
+        assertEquals("CAB1", ArtKinds.forBlock("LiveCab", "1x12BlackfaceLive2x12"))
+        assertNull(ArtKinds.forBlock("Air", "x"))
+    }
+
+    @Test fun everyKindHasDrawing() {
+        for (k in listOf("HEAD", "COMBO", "CAB1", "CAB2", "CAB4", "PEDAL", "WAH", "RACK", "ROTARY"))
+            org.junit.Assert.assertTrue(k, ArtData.KINDS[k]!!.isNotEmpty())
+    }
+
+    @Test fun imageSearch() {
+        assertEquals("https://www.google.com/search?tbm=isch&q=Vox+AC-30", Equivalences.imageSearchUrl("Vox AC-30"))
+    }
+}
