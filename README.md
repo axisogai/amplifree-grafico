@@ -7,6 +7,10 @@ for modern Android phones.
 > "AMPLIFi" and "Line 6" are trademarks of their respective owners and are used here
 > only to identify the hardware this software works with.
 
+> **About this fork.** This copy adds a graphic editor, equipment information and a link to Claude
+> (see [Graphic editor and extras](#graphic-editor-and-extras)). Those additions are new and have **not**
+> been tried on a real amp yet.
+
 ## Why this exists
 
 Line 6 has [ended support](https://line6.com/support/page/kb/legacy-products/amps/firehawk-1500/amplifi-and-firehawk-android-compatibility-r1064)
@@ -44,6 +48,46 @@ use-at-your-own-risk.
 
 Not goals: no cloud features, and nothing that talks to Line 6's servers.
 
+## Graphic editor and extras
+
+These are additions of this fork. The original list editor is still there and can be switched back to at any time.
+
+- **Graphic view** (the default when the app opens; a button switches to the list view and back): the
+  signal chain is a strip of tiles (amp, cab, FX 1-4, wah and so on) with a light that shows whether each block is on.
+  Tap a tile to see that block as a faceplate with its parameters as knobs. Drag a knob up or down to turn it;
+  the value is sent when you lift your finger. Knobs work with TalkBack's adjust actions. Choice-type
+  settings have no knob and stay in the list view ("More options"). The master volume is a knob too.
+- **Silhouettes and colours:** each block is drawn as a head, combo, cabinet (1, 2 or 4 speakers), stompbox, wah,
+  rack or rotary cabinet, in the colours of the equipment the model is based on where that look is well known,
+  otherwise in the colour of its family. This is original artwork (colours and simple shapes only, no logos
+  and no pictures of products).
+- **Original equipment:** under each model name in the model picker, and under the title of the block
+  panel, the equipment the model is based on is shown as "Brand - Model", taken from Line 6's public
+  page [Amplifi full list of amps and effects](https://line6.com/support/page/kb/legacy-products/amplifi-products/ampl/amplififulllistofampsandeffects/).
+  The model picker's search also finds models by the original's name. A link under the block title opens an image search
+  for the original in your browser (the app itself stays offline).
+- **Search tone with AI:** asks for a band and song, then opens Claude with a request typed in and your current
+  tone attached as the template of parameter names; the request is also copied to the clipboard. Nothing is sent
+  from the app: you send the message in Claude. It pairs with the `timbre-amplifi` skill, which researches the
+  gear used on a recording, maps it to Amplifi models and writes a tone file.
+- **Paste tone / share to Amplifree:** apply a tone copied from a chat (the JSON may have text or a code fence around
+  it), or share or open a `.json` file with Amplifree from another app. In both cases the tone is checked as for any
+  import and you are asked before anything is applied.
+
+The names of the original equipment and their brands belong to their owners and are used only to identify what
+each model imitates.
+
+## Building without Android Studio
+
+The repository has a GitHub Actions workflow, `.github/workflows/build-apk.yml`, that runs the unit tests and builds a
+debug APK on GitHub's servers:
+
+1. Put the project in a repository of your own (private is fine).
+2. Open the **Actions** tab, choose **Build APK** and press **Run workflow** (it also runs on every push to `main`).
+3. When it is green, open the run and download `amplifree-graphic-debug-apk` under **Artifacts**.
+
+If it fails, the log of the red step names the file and line.
+
 ## Download
 
 Grab the latest APK from the [Releases page](https://github.com/zz9pa/Amplifree/releases)
@@ -54,7 +98,8 @@ pre-release while the software is this young.
 2. Open the downloaded APK and allow your browser or file manager to install apps when asked.
 3. Open Amplifree, allow the "Nearby devices" permission, and it connects to your amp by itself.
 
-It needs Android 7.0 or newer and asks for Bluetooth only: no internet, no microphone, no location.
+It needs Android 7.0 or newer and asks for Bluetooth only: no internet permission, no microphone, no location.
+(The links to Claude and to image searches are opened by your browser or the Claude app, not by Amplifree.)
 Updates install over the top of earlier versions.
 
 ## How it works
@@ -67,9 +112,10 @@ original app for the purpose of interoperability. Data that is specific to the a
 ## What this repository does *not* contain
 
 No Line 6 software, firmware, binaries, decompiled or disassembled code, artwork, manuals,
-preset content, or recorded amp traffic. The single exception is a list of model display
+preset content, or recorded amp traffic. The upstream project's single exception is a list of model display
 names (amp, cab and effect names) copied, names only, from Line 6's public knowledge-base page; see
-`NOTICE.md` for the source. The repository is checked for this before every publish. If you spot anything that should not be here, please open an issue and it will be
+`NOTICE.md` for the source. This fork adds, from the same public page, the names of the equipment each model
+is based on (`Equivalences.kt`); the colours and drawings in `ui/graphic` are original. The repository is checked for this before every publish. If you spot anything that should not be here, please open an issue and it will be
 removed straight away.
 
 ## Building
