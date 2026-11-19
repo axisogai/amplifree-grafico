@@ -51,6 +51,7 @@ import io.github.zz9pa.amplifree.ui.StatusKind
 import io.github.zz9pa.amplifree.ui.WIDE_CONTENT_MIN_WIDTH
 import io.github.zz9pa.amplifree.ui.components.*
 import io.github.zz9pa.amplifree.ui.dialogs.ModelPickerDialog
+import io.github.zz9pa.amplifree.ui.graphic.AiToneDialog
 import io.github.zz9pa.amplifree.ui.graphic.GraphicEditor
 import io.github.zz9pa.amplifree.ui.theme.*
 import kotlinx.coroutines.launch
@@ -161,6 +162,7 @@ fun SignalChainEditorScreen(
 ) {
     val isConnected = link.isReady
     var graphic by rememberSaveable { mutableStateOf(visual) }
+    var askAi by rememberSaveable { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf<String?>(null) }
     if (preset == null) {
         EmptyEditor(link, status, onOpenPresets, onConnect, modifier)
@@ -171,6 +173,8 @@ fun SignalChainEditorScreen(
     val blocks = remember(preset, revision) { preset.blocks() }
     val routing = blocks.firstOrNull { it.symbol == ROUTING }
     val chain = blocks.filter { it.symbol != ROUTING }
+
+    if (askAi) AiToneDialog(onDismiss = { askAi = false })
 
     picking?.let { sym ->
         ModelPickerDialog(
@@ -371,7 +375,8 @@ fun SignalChainEditorScreen(
                 onOpenPresets = onOpenPresets,
                 onReload = onReload,
                 onImportTone = onImportTone,
-                onExportTone = onExportTone
+                onExportTone = onExportTone,
+                onAiTone = { askAi = true }
             )
         }
 
@@ -633,7 +638,8 @@ private fun EditorFooter(
     onOpenPresets: () -> Unit,
     onReload: () -> Unit,
     onImportTone: () -> Unit,
-    onExportTone: () -> Unit
+    onExportTone: () -> Unit,
+    onAiTone: () -> Unit
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -669,21 +675,23 @@ private fun EditorFooter(
                 AmpOutlinedButton(stringResource(R.string.editor_browse_tones), onOpenPresets, Modifier.weight(1f))
                 AmpOutlinedButton(stringResource(R.string.editor_reload), onReload, Modifier.weight(1f), enabled = isConnected)
             }
-            ToneShareRow(isConnected, onImportTone, onExportTone)
+            ToneShareRow(isConnected, onImportTone, onExportTone, onAiTone)
         } else {
             actions(Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 AmpOutlinedButton(stringResource(R.string.editor_browse_tones), onOpenPresets, Modifier.weight(1f))
                 AmpOutlinedButton(stringResource(R.string.editor_reload), onReload, Modifier.weight(1f), enabled = isConnected)
             }
-            ToneShareRow(isConnected, onImportTone, onExportTone)
+            ToneShareRow(isConnected, onImportTone, onExportTone, onAiTone)
         }
     }
 }
 
 /** Share a tone as a file, or apply one someone else shared. */
 @Composable
-private fun ToneShareRow(isConnected: Boolean, onImportTone: () -> Unit, onExportTone: () -> Unit) {
+private fun ToneShareRow(isConnected: Boolean, onImportTone: () -> Unit, onExportTone: () -> Unit, onAiTone: () -> Unit) {
+    AmpOutlinedButton(stringResource(R.string.editor_ai_tone), onAiTone,
+        Modifier.fillMaxWidth().testTag("ai_tone"))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
         AmpOutlinedButton(stringResource(R.string.editor_import_tone), onImportTone,
             Modifier.weight(1f).testTag("import_tone"), enabled = isConnected)
