@@ -183,15 +183,17 @@ class MainActivity : ComponentActivity() {
                 val shared = incoming.value
                 androidx.compose.runtime.LaunchedEffect(shared) {
                     val i = shared ?: return@LaunchedEffect
-                    incoming.value = null
                     val uri: Uri? = when (i.action) {
                         Intent.ACTION_VIEW -> i.data
                         Intent.ACTION_SEND -> androidx.core.content.IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)
-                        else -> return@LaunchedEffect
+                        else -> { incoming.value = null; return@LaunchedEffect }
                     }
                     val text = if (uri != null) withContext(Dispatchers.IO) {
                         runCatching { context.contentResolver.openInputStream(uri)!!.use { ToneFile.readLimited(it) } }.getOrNull()
                     } else i.getStringExtra(Intent.EXTRA_TEXT)
+                    // Cleared only now: clearing it first changes this effect's key and cancels it
+                    // while the file is still being read, so the tone would never be offered.
+                    incoming.value = null
                     offerTone(text)
                 }
                 val screenStates = rememberSaveableStateHolder()
