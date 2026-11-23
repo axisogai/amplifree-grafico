@@ -178,4 +178,14 @@
     <string name="graphic_more_options">More options (list view)</string>
     <string name="editor_view_list">List view</string>
     <string name="editor_view_graphic">Graphic view</string>
+    <string name="editor_library">Library</string>
+    <string name="editor_save_library">Save to library</string>
+    <string name="library_title">Tone library</string>
+    <string name="library_empty">No tones saved on this phone yet. Use “Save to library” to keep the tone you are editing, or one you are about to import.</string>
+    <string name="library_close">Close</string>
+    <string name="library_delete">Delete</string>
+    <string name="library_delete_title">Delete from library?</string>
+    <string name="library_delete_body">“%1$s” will be removed from this phone. The amp is not changed.</string>
+    <string name="library_saved">Saved to the library</string>
+    <string name="library_save_failed">Could not save (not a tone, or the library is full)</string>
 </resources>

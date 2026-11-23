@@ -180,6 +180,25 @@ class MainActivity : ComponentActivity() {
                     val clip = cm.primaryClip
                     offerTone(if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(context).toString() else null)
                 }
+                // Tones kept on this phone (private app storage; nothing leaves the device).
+                val library = remember(context) {
+                    io.github.zz9pa.amplifree.data.ToneLibrary(java.io.File(context.filesDir, "library")) { t ->
+                        (parseToneText(t) as? ToneFile.Parsed.Ok)?.tone?.name
+                    }
+                }
+                var showLibrary by rememberSaveable { mutableStateOf(false) }
+                var libraryRev by remember { mutableStateOf(0) }
+                var libraryEntries by remember { mutableStateOf(emptyList<io.github.zz9pa.amplifree.data.ToneLibrary.Entry>()) }
+                androidx.compose.runtime.LaunchedEffect(showLibrary, libraryRev) {
+                    if (showLibrary) libraryEntries = withContext(Dispatchers.IO) { library.list() }
+                }
+                val keepInLibrary: (String?) -> Unit = { text ->
+                    scope.launch {
+                        val saved = text != null && withContext(Dispatchers.IO) { library.save(text) } != null
+                        libraryRev++
+                        Toast.makeText(context, if (saved) R.string.library_saved else R.string.library_save_failed, Toast.LENGTH_LONG).show()
+                    }
+                }
                 val shared = incoming.value
                 androidx.compose.runtime.LaunchedEffect(shared) {
                     val i = shared ?: return@LaunchedEffect
@@ -259,6 +278,8 @@ class MainActivity : ComponentActivity() {
                                             onSwapModel = { b, m -> hw.swapModel(b, m) },
                                             onPasteTone = pasteTone,
                                             visual = true,
+                                            onOpenLibrary = { showLibrary = true },
+                                            onSaveToLibrary = { keepInLibrary(hw.exportLiveTone()?.toJson()) },
                                             onImportTone = { importLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
                                             onExportTone = {
                                                 val base = livePreset?.name.orEmpty().filter { it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_' }
@@ -332,8 +353,28 @@ class MainActivity : ComponentActivity() {
                                             }
                                         },
                                         dismissButton = {
-                                            TextButton(onClick = { pendingTone = null }) { Text(stringResource(R.string.import_cancel)) }
+                                            Row {
+                                                TextButton(onClick = { keepInLibrary(pendingTone) }) { Text(stringResource(R.string.editor_save_library)) }
+                                                TextButton(onClick = { pendingTone = null }) { Text(stringResource(R.string.import_cancel)) }
+                                            }
                                         }
+                                    )
+                                }
+
+                                if (showLibrary) {
+                                    io.github.zz9pa.amplifree.ui.graphic.LibraryDialog(
+                                        entries = libraryEntries,
+                                        onApply = { id ->
+                                            scope.launch {
+                                                val text = withContext(Dispatchers.IO) { library.read(id) }
+                                                showLibrary = false
+                                                offerTone(text)
+                                            }
+                                        },
+                                        onDelete = { id ->
+                                            scope.launch { withContext(Dispatchers.IO) { library.delete(id) }; libraryRev++ }
+                                        },
+                                        onDismiss = { showLibrary = false }
                                     )
                                 }
 

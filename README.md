@@ -73,6 +73,9 @@ These are additions of this fork. The original list editor is still there and ca
 - **Paste tone / share to Amplifree:** apply a tone copied from a chat (the JSON may have text or a code fence around
   it), or share or open a `.json` file with Amplifree from another app. In both cases the tone is checked as for any
   import and you are asked before anything is applied.
+- **Tone library (local):** keep tones on the phone with "Save to library" (the tone being edited, or one you are about
+  to import) and load them later from "Library". Stored in the app's private storage, up to 200 tones; nothing is
+  uploaded. Loading from the library asks for confirmation like any import. This is not the Line 6 cloud library.
 
 The names of the original equipment and their brands belong to their owners and are used only to identify what
 each model imitates.

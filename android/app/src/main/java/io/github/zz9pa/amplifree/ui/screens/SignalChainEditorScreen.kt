@@ -156,6 +156,9 @@ fun SignalChainEditorScreen(
     onExportTone: () -> Unit = {},
     /** Apply a tone copied from somewhere else (a chat, for instance). */
     onPasteTone: () -> Unit = {},
+    /** Open the tones kept on this phone / keep the tone now loaded there. */
+    onOpenLibrary: () -> Unit = {},
+    onSaveToLibrary: () -> Unit = {},
     /** A newly loaded tone starts with its cards folded, so a stray touch while scrolling cannot change it. */
     initiallyCollapsed: Boolean = true,
     /** Start in the graphic view (knobs on a faceplate) instead of the list of cards. The user can switch. */
@@ -389,7 +392,9 @@ fun SignalChainEditorScreen(
                 onImportTone = onImportTone,
                 onExportTone = onExportTone,
                 onAiTone = { askAi = true },
-                onPasteTone = onPasteTone
+                onPasteTone = onPasteTone,
+                onOpenLibrary = onOpenLibrary,
+                onSaveToLibrary = onSaveToLibrary
             )
         }
 
@@ -653,7 +658,9 @@ private fun EditorFooter(
     onImportTone: () -> Unit,
     onExportTone: () -> Unit,
     onAiTone: () -> Unit,
-    onPasteTone: () -> Unit
+    onPasteTone: () -> Unit,
+    onOpenLibrary: () -> Unit,
+    onSaveToLibrary: () -> Unit
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -689,14 +696,14 @@ private fun EditorFooter(
                 AmpOutlinedButton(stringResource(R.string.editor_browse_tones), onOpenPresets, Modifier.weight(1f))
                 AmpOutlinedButton(stringResource(R.string.editor_reload), onReload, Modifier.weight(1f), enabled = isConnected)
             }
-            ToneShareRow(isConnected, onImportTone, onExportTone, onAiTone, onPasteTone)
+            ToneShareRow(isConnected, onImportTone, onExportTone, onAiTone, onPasteTone, onOpenLibrary, onSaveToLibrary)
         } else {
             actions(Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 AmpOutlinedButton(stringResource(R.string.editor_browse_tones), onOpenPresets, Modifier.weight(1f))
                 AmpOutlinedButton(stringResource(R.string.editor_reload), onReload, Modifier.weight(1f), enabled = isConnected)
             }
-            ToneShareRow(isConnected, onImportTone, onExportTone, onAiTone, onPasteTone)
+            ToneShareRow(isConnected, onImportTone, onExportTone, onAiTone, onPasteTone, onOpenLibrary, onSaveToLibrary)
         }
     }
 }
@@ -708,8 +715,16 @@ private fun ToneShareRow(
     onImportTone: () -> Unit,
     onExportTone: () -> Unit,
     onAiTone: () -> Unit,
-    onPasteTone: () -> Unit
+    onPasteTone: () -> Unit,
+    onOpenLibrary: () -> Unit,
+    onSaveToLibrary: () -> Unit
 ) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        AmpOutlinedButton(stringResource(R.string.editor_library), onOpenLibrary,
+            Modifier.weight(1f).testTag("open_library"))
+        AmpOutlinedButton(stringResource(R.string.editor_save_library), onSaveToLibrary,
+            Modifier.weight(1f).testTag("save_library"))
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
         AmpOutlinedButton(stringResource(R.string.editor_ai_tone), onAiTone,
             Modifier.weight(1f).testTag("ai_tone"))
