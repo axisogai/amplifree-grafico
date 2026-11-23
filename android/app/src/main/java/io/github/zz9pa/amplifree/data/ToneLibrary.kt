@@ -43,7 +43,11 @@ class ToneLibrary(private val dir: File, private val nameOf: (String) -> String?
         existing.firstOrNull { it.name == name && read(it.id) == text }?.let { return it }
         if (existing.size >= MAX_ENTRIES) return null
         dir.mkdirs()
-        val id = slug(name) + "-" + System.currentTimeMillis().toString(36)
+        // Two saves in the same millisecond must not share a file.
+        val stem = slug(name) + "-" + System.currentTimeMillis().toString(36)
+        var id = stem
+        var n = 1
+        while (File(dir, id + SUFFIX).exists()) id = stem + "-" + n++
         val tmp = File(dir, "$id.tmp")
         return try {
             tmp.writeText(text)
