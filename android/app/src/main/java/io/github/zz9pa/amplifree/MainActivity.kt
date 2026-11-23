@@ -200,6 +200,22 @@ class MainActivity : ComponentActivity() {
                         Toast.makeText(context, if (saved) R.string.library_saved else R.string.library_save_failed, Toast.LENGTH_LONG).show()
                     }
                 }
+                // The last tone read from the amp is kept on the phone, so the editor has something to show
+                // (view only) when the amp cannot be reached.
+                val offlineStore = remember(context) {
+                    io.github.zz9pa.amplifree.data.OfflineStore(java.io.File(context.filesDir, "offline_tone.txt"))
+                }
+                var offlinePreset by remember { mutableStateOf<io.github.zz9pa.amplifree.bluetooth.PresetCodec.Preset?>(null) }
+                androidx.compose.runtime.LaunchedEffect(Unit) { offlinePreset = withContext(Dispatchers.IO) { offlineStore.load() } }
+                androidx.compose.runtime.LaunchedEffect(connected, livePreset, presetRevision) {
+                    val p = livePreset
+                    if (connected && p != null) {
+                        kotlinx.coroutines.delay(1500) // a burst of knob changes is saved once
+                        val text = io.github.zz9pa.amplifree.data.OfflineCopy.encode(p)
+                        withContext(Dispatchers.IO) { offlineStore.save(text) }
+                    }
+                }
+                val showingOffline = !connected && livePreset == null && offlinePreset != null
                 val shared = incoming.value
                 androidx.compose.runtime.LaunchedEffect(shared) {
                     val i = shared ?: return@LaunchedEffect
@@ -254,8 +270,10 @@ class MainActivity : ComponentActivity() {
                                 // slider drags, open pickers) while another tab is showing.
                                 screenStates.SaveableStateProvider(uiState.activeTab) {
                                     when (uiState.activeTab) {
-                                        AmplifreeUiState.TAB_EDITOR -> SignalChainEditorScreen(
-                                            preset = livePreset,
+                                        AmplifreeUiState.TAB_EDITOR -> Column(Modifier.fillMaxSize()) {
+                                        if (showingOffline) io.github.zz9pa.amplifree.ui.graphic.OfflineBanner(onConnect = openConnection)
+                                        SignalChainEditorScreen(
+                                            preset = if (showingOffline) offlinePreset else livePreset,
                                             revision = presetRevision,
                                             link = link,
                                             status = friendly,
@@ -272,7 +290,7 @@ class MainActivity : ComponentActivity() {
                                             onDismissSaveStatus = { hw.clearSaveStatus() },
                                             modelChoices = { blk -> models.size; hw.modelChoices(blk) },
                                             paramInfo = paramInfo,
-                                            symbolName = { id -> hw.symbolName(id) },
+                                            symbolName = { id -> if (showingOffline) offlinePreset?.sym(id) ?: hw.symbolName(id) else hw.symbolName(id) },
                                             onSetInt = { b, pm, v -> hw.setLiveInt(b, pm, v) },
                                             masterVolume = masterVolume,
                                             onMasterVolume = { v -> hw.setMasterVolume(v) },
@@ -280,7 +298,11 @@ class MainActivity : ComponentActivity() {
                                             onPasteTone = pasteTone,
                                             visual = true,
                                             onOpenLibrary = { showLibrary = true },
-                                            onSaveToLibrary = { keepInLibrary(hw.exportLiveTone()?.toJson()) },
+                                            onSaveToLibrary = {
+                                                val tone = if (showingOffline) offlinePreset?.let { p -> ToneFile.fromPreset(p) { p.sym(it) } }
+                                                else hw.exportLiveTone()
+                                                keepInLibrary(tone?.toJson())
+                                            },
                                             onImportTone = { importLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
                                             onExportTone = {
                                                 val base = livePreset?.name.orEmpty().filter { it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_' }
@@ -288,6 +310,7 @@ class MainActivity : ComponentActivity() {
                                                 exportLauncher.launch("$base.json")
                                             }
                                         )
+                                        }
                                         AmplifreeUiState.TAB_TONES -> ToneBrowserScreen(
                                             ampPresets = ampPresets,
                                             activeTone = activeTone,

@@ -83,6 +83,9 @@ These are additions of this fork. The original list editor is still there and ca
   panels with a gradient and corner screws; a lamp that glows while a block is on; metal-style bottom buttons.
 - **Tablets / wide windows:** the graphic view keeps a centred column up to 720 dp and shows 6 knobs per row from
   600 dp wide (4 on a phone). The same APK runs on phones and tablets in either orientation.
+- **Offline view:** while the amp is connected, the last tone read from it is kept on the phone. When the amp cannot
+  be reached, the editor shows that copy (view only, with a "Connect" bar on top) instead of an empty connect screen.
+  Nothing is sent to the amp from the copy; the first ever launch, with no copy yet, still shows the connect screen.
 - **Start screen:** a dark system start screen (Android 12+) followed by a ~1 s animation drawn in code; tap to skip.
 
 The names of the original equipment and their brands belong to their owners and are used only to identify what

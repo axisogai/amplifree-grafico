@@ -190,4 +190,6 @@
     <string name="library_save_failed">Could not save (not a tone, or the library is full)</string>
     <string name="knob_mode_circular">Knobs: circular</string>
     <string name="knob_mode_vertical">Knobs: vertical</string>
+    <string name="offline_banner">No connection: showing the last tone read from the amp (view only).</string>
+    <string name="offline_connect">Connect</string>
 </resources>

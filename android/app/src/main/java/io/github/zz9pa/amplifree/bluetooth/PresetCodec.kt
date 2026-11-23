@@ -110,6 +110,9 @@ object PresetCodec {
 
         fun sym(i: Int): String = symbols.getOrElse(i) { "sym#$i" }
 
+        /** The symbol names this preset was read with, in order (needed to rebuild it later without the amp). */
+        fun symbolTable(): List<String> = symbols
+
         /** The same tone with a different list of records (same symbols, same tail). */
         fun withRecords(newRecords: MutableList<Record>) = Preset(newRecords, tail, symbols)
 
