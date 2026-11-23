@@ -428,7 +428,9 @@ private fun BlockPanel(
             if (floats.isEmpty()) {
                 Text(stringResource(R.string.graphic_no_knobs), color = style.label.c().copy(alpha = 0.7f), fontSize = 13.sp)
             }
-            floats.chunked(4).forEach { row ->
+            // Phones: 4 knobs per row; a tablet or a wide window has room for 6.
+            val perRow = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 6 else 4
+            floats.chunked(perRow).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     row.forEach { p ->
                         val v0 = p.record.asFloat

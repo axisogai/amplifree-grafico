@@ -81,6 +81,8 @@ These are additions of this fork. The original list editor is still there and ca
   switches back to the vertical drag; the choice is remembered. TalkBack can still adjust every knob.
 - **Hardware look:** knobs with a metal rim, knurling, cap and gloss, tinted with the original equipment's colour;
   panels with a gradient and corner screws; a lamp that glows while a block is on; metal-style bottom buttons.
+- **Tablets / wide windows:** the graphic view keeps a centred column up to 720 dp and shows 6 knobs per row from
+  600 dp wide (4 on a phone). The same APK runs on phones and tablets in either orientation.
 - **Start screen:** a dark system start screen (Android 12+) followed by a ~1 s animation drawn in code; tap to skip.
 
 The names of the original equipment and their brands belong to their owners and are used only to identify what

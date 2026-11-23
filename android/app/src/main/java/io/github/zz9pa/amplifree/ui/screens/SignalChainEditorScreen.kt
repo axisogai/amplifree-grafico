@@ -404,7 +404,9 @@ fun SignalChainEditorScreen(
             androidx.compose.runtime.CompositionLocalProvider(
                 io.github.zz9pa.amplifree.ui.graphic.LocalCircularKnobs provides circular
             ) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("signal_chain_editor")) {
+            // On a tablet the content keeps a comfortable width and sits in the middle instead of stretching.
+            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().testTag("signal_chain_editor")) {
                 header()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(
@@ -449,6 +451,7 @@ fun SignalChainEditorScreen(
                     onOpenList = { graphic = false }
                 )
                 Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) { footer() }
+            }
             }
             }
         } else if (!wide) {
