@@ -27,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -180,18 +181,55 @@ class MainActivity : ComponentActivity() {
                     val clip = cm.primaryClip
                     offerTone(if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(context).toString() else null)
                 }
+                // Tones kept on this phone (private app storage; nothing leaves the device).
+                val library = remember(context) {
+                    io.github.zz9pa.amplifree.data.ToneLibrary(java.io.File(context.filesDir, "library")) { t ->
+                        (parseToneText(t) as? ToneFile.Parsed.Ok)?.tone?.name
+                    }
+                }
+                var showLibrary by rememberSaveable { mutableStateOf(false) }
+                var libraryRev by remember { mutableStateOf(0) }
+                var libraryEntries by remember { mutableStateOf(emptyList<io.github.zz9pa.amplifree.data.ToneLibrary.Entry>()) }
+                androidx.compose.runtime.LaunchedEffect(showLibrary, libraryRev) {
+                    if (showLibrary) libraryEntries = withContext(Dispatchers.IO) { library.list() }
+                }
+                val keepInLibrary: (String?) -> Unit = { text ->
+                    scope.launch {
+                        val saved = text != null && withContext(Dispatchers.IO) { library.save(text) } != null
+                        libraryRev++
+                        Toast.makeText(context, if (saved) R.string.library_saved else R.string.library_save_failed, Toast.LENGTH_LONG).show()
+                    }
+                }
+                // The last tone read from the amp is kept on the phone, so the editor has something to show
+                // (view only) when the amp cannot be reached.
+                val offlineStore = remember(context) {
+                    io.github.zz9pa.amplifree.data.OfflineStore(java.io.File(context.filesDir, "offline_tone.txt"))
+                }
+                var offlinePreset by remember { mutableStateOf<io.github.zz9pa.amplifree.bluetooth.PresetCodec.Preset?>(null) }
+                androidx.compose.runtime.LaunchedEffect(Unit) { offlinePreset = withContext(Dispatchers.IO) { offlineStore.load() } }
+                androidx.compose.runtime.LaunchedEffect(connected, livePreset, presetRevision) {
+                    val p = livePreset
+                    if (connected && p != null) {
+                        kotlinx.coroutines.delay(1500) // a burst of knob changes is saved once
+                        val text = io.github.zz9pa.amplifree.data.OfflineCopy.encode(p)
+                        withContext(Dispatchers.IO) { offlineStore.save(text) }
+                    }
+                }
+                val showingOffline = !connected && livePreset == null && offlinePreset != null
                 val shared = incoming.value
                 androidx.compose.runtime.LaunchedEffect(shared) {
                     val i = shared ?: return@LaunchedEffect
-                    incoming.value = null
                     val uri: Uri? = when (i.action) {
                         Intent.ACTION_VIEW -> i.data
                         Intent.ACTION_SEND -> androidx.core.content.IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)
-                        else -> return@LaunchedEffect
+                        else -> { incoming.value = null; return@LaunchedEffect }
                     }
                     val text = if (uri != null) withContext(Dispatchers.IO) {
                         runCatching { context.contentResolver.openInputStream(uri)!!.use { ToneFile.readLimited(it) } }.getOrNull()
                     } else i.getStringExtra(Intent.EXTRA_TEXT)
+                    // Cleared only now: clearing it first changes this effect's key and cancels it
+                    // while the file is still being read, so the tone would never be offered.
+                    incoming.value = null
                     offerTone(text)
                 }
                 val screenStates = rememberSaveableStateHolder()
@@ -232,8 +270,10 @@ class MainActivity : ComponentActivity() {
                                 // slider drags, open pickers) while another tab is showing.
                                 screenStates.SaveableStateProvider(uiState.activeTab) {
                                     when (uiState.activeTab) {
-                                        AmplifreeUiState.TAB_EDITOR -> SignalChainEditorScreen(
-                                            preset = livePreset,
+                                        AmplifreeUiState.TAB_EDITOR -> Column(Modifier.fillMaxSize()) {
+                                        if (showingOffline) io.github.zz9pa.amplifree.ui.graphic.OfflineBanner(onConnect = openConnection)
+                                        SignalChainEditorScreen(
+                                            preset = if (showingOffline) offlinePreset else livePreset,
                                             revision = presetRevision,
                                             link = link,
                                             status = friendly,
@@ -250,13 +290,19 @@ class MainActivity : ComponentActivity() {
                                             onDismissSaveStatus = { hw.clearSaveStatus() },
                                             modelChoices = { blk -> models.size; hw.modelChoices(blk) },
                                             paramInfo = paramInfo,
-                                            symbolName = { id -> hw.symbolName(id) },
+                                            symbolName = { id -> if (showingOffline) offlinePreset?.sym(id) ?: hw.symbolName(id) else hw.symbolName(id) },
                                             onSetInt = { b, pm, v -> hw.setLiveInt(b, pm, v) },
                                             masterVolume = masterVolume,
                                             onMasterVolume = { v -> hw.setMasterVolume(v) },
                                             onSwapModel = { b, m -> hw.swapModel(b, m) },
                                             onPasteTone = pasteTone,
                                             visual = true,
+                                            onOpenLibrary = { showLibrary = true },
+                                            onSaveToLibrary = {
+                                                val tone = if (showingOffline) offlinePreset?.let { p -> ToneFile.fromPreset(p) { p.sym(it) } }
+                                                else hw.exportLiveTone()
+                                                keepInLibrary(tone?.toJson())
+                                            },
                                             onImportTone = { importLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
                                             onExportTone = {
                                                 val base = livePreset?.name.orEmpty().filter { it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_' }
@@ -264,6 +310,7 @@ class MainActivity : ComponentActivity() {
                                                 exportLauncher.launch("$base.json")
                                             }
                                         )
+                                        }
                                         AmplifreeUiState.TAB_TONES -> ToneBrowserScreen(
                                             ampPresets = ampPresets,
                                             activeTone = activeTone,
@@ -330,8 +377,28 @@ class MainActivity : ComponentActivity() {
                                             }
                                         },
                                         dismissButton = {
-                                            TextButton(onClick = { pendingTone = null }) { Text(stringResource(R.string.import_cancel)) }
+                                            Row {
+                                                TextButton(onClick = { keepInLibrary(pendingTone) }) { Text(stringResource(R.string.editor_save_library)) }
+                                                TextButton(onClick = { pendingTone = null }) { Text(stringResource(R.string.import_cancel)) }
+                                            }
                                         }
+                                    )
+                                }
+
+                                if (showLibrary) {
+                                    io.github.zz9pa.amplifree.ui.graphic.LibraryDialog(
+                                        entries = libraryEntries,
+                                        onApply = { id ->
+                                            scope.launch {
+                                                val text = withContext(Dispatchers.IO) { library.read(id) }
+                                                showLibrary = false
+                                                offerTone(text)
+                                            }
+                                        },
+                                        onDelete = { id ->
+                                            scope.launch { withContext(Dispatchers.IO) { library.delete(id) }; libraryRev++ }
+                                        },
+                                        onDismiss = { showLibrary = false }
                                     )
                                 }
 
@@ -346,6 +413,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                var showIntro by rememberSaveable { mutableStateOf(true) }
+                if (showIntro) io.github.zz9pa.amplifree.ui.graphic.SplashIntro { showIntro = false }
             }
         }
     }
@@ -364,7 +433,16 @@ internal fun BottomNavigation(selectedTab: Int, onSelectTab: (Int) -> Unit) {
     NavigationBar(
         containerColor = AmpSurface,
         contentColor = AmpGold,
-        windowInsets = WindowInsets.navigationBars
+        windowInsets = WindowInsets.navigationBars,
+        modifier = Modifier.drawBehind {
+            // A thin lit edge on top, like the edge of a metal panel.
+            drawLine(
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f),
+                androidx.compose.ui.geometry.Offset(0f, 1f),
+                androidx.compose.ui.geometry.Offset(size.width, 1f),
+                strokeWidth = 2f
+            )
+        }
     ) {
         NAV_ITEMS.forEach { item ->
             val selected = selectedTab == item.index

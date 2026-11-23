@@ -156,6 +156,9 @@ fun SignalChainEditorScreen(
     onExportTone: () -> Unit = {},
     /** Apply a tone copied from somewhere else (a chat, for instance). */
     onPasteTone: () -> Unit = {},
+    /** Open the tones kept on this phone / keep the tone now loaded there. */
+    onOpenLibrary: () -> Unit = {},
+    onSaveToLibrary: () -> Unit = {},
     /** A newly loaded tone starts with its cards folded, so a stray touch while scrolling cannot change it. */
     initiallyCollapsed: Boolean = true,
     /** Start in the graphic view (knobs on a faceplate) instead of the list of cards. The user can switch. */
@@ -389,17 +392,40 @@ fun SignalChainEditorScreen(
                 onImportTone = onImportTone,
                 onExportTone = onExportTone,
                 onAiTone = { askAi = true },
-                onPasteTone = onPasteTone
+                onPasteTone = onPasteTone,
+                onOpenLibrary = onOpenLibrary,
+                onSaveToLibrary = onSaveToLibrary
             )
         }
 
         if (graphic) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("signal_chain_editor")) {
+            val appContext = androidx.compose.ui.platform.LocalContext.current
+            var circular by remember { mutableStateOf(io.github.zz9pa.amplifree.ui.graphic.KnobPrefs.circular(appContext)) }
+            androidx.compose.runtime.CompositionLocalProvider(
+                io.github.zz9pa.amplifree.ui.graphic.LocalCircularKnobs provides circular
+            ) {
+            // On a tablet the content keeps a comfortable width and sits in the middle instead of stretching.
+            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().testTag("signal_chain_editor")) {
                 header()
-                TextButton(
-                    onClick = { graphic = false },
-                    modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = MinTouchTarget).testTag("view_toggle")
-                ) { Text(stringResource(R.string.editor_view_list), color = AmpGold, fontWeight = FontWeight.Bold) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = { graphic = false },
+                        modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = MinTouchTarget).testTag("view_toggle")
+                    ) { Text(stringResource(R.string.editor_view_list), color = AmpGold, fontWeight = FontWeight.Bold) }
+                    TextButton(
+                        onClick = {
+                            circular = !circular
+                            io.github.zz9pa.amplifree.ui.graphic.KnobPrefs.setCircular(appContext, circular)
+                        },
+                        modifier = Modifier.heightIn(min = MinTouchTarget).testTag("knob_mode")
+                    ) {
+                        Text(
+                            stringResource(if (circular) R.string.knob_mode_circular else R.string.knob_mode_vertical),
+                            color = AmpGold, fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
                 if (masterVolume != null) {
                     var shown by remember(masterVolume) { mutableFloatStateOf(masterVolume) }
                     Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -425,6 +451,8 @@ fun SignalChainEditorScreen(
                     onOpenList = { graphic = false }
                 )
                 Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) { footer() }
+            }
+            }
             }
         } else if (!wide) {
             Column(Modifier.fillMaxSize()) {
@@ -653,7 +681,9 @@ private fun EditorFooter(
     onImportTone: () -> Unit,
     onExportTone: () -> Unit,
     onAiTone: () -> Unit,
-    onPasteTone: () -> Unit
+    onPasteTone: () -> Unit,
+    onOpenLibrary: () -> Unit,
+    onSaveToLibrary: () -> Unit
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -676,12 +706,10 @@ private fun EditorFooter(
             }
         }
         val actions: @Composable (Modifier) -> Unit = { mod ->
-            Button(
-                onClick = onSave,
-                enabled = isConnected,
-                modifier = mod.heightIn(min = MinTouchTarget).testTag("save_button"),
-                colors = ButtonDefaults.buttonColors(containerColor = AmpGold, contentColor = AmpMetallicDark)
-            ) { Text(stringResource(R.string.editor_save), fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+            io.github.zz9pa.amplifree.ui.components.AmpPrimaryButton(
+                stringResource(R.string.editor_save), onSave,
+                mod.testTag("save_button"), enabled = isConnected
+            )
         }
         if (wide) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -689,14 +717,14 @@ private fun EditorFooter(
                 AmpOutlinedButton(stringResource(R.string.editor_browse_tones), onOpenPresets, Modifier.weight(1f))
                 AmpOutlinedButton(stringResource(R.string.editor_reload), onReload, Modifier.weight(1f), enabled = isConnected)
             }
-            ToneShareRow(isConnected, onImportTone, onExportTone, onAiTone, onPasteTone)
+            ToneShareRow(isConnected, onImportTone, onExportTone, onAiTone, onPasteTone, onOpenLibrary, onSaveToLibrary)
         } else {
             actions(Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 AmpOutlinedButton(stringResource(R.string.editor_browse_tones), onOpenPresets, Modifier.weight(1f))
                 AmpOutlinedButton(stringResource(R.string.editor_reload), onReload, Modifier.weight(1f), enabled = isConnected)
             }
-            ToneShareRow(isConnected, onImportTone, onExportTone, onAiTone, onPasteTone)
+            ToneShareRow(isConnected, onImportTone, onExportTone, onAiTone, onPasteTone, onOpenLibrary, onSaveToLibrary)
         }
     }
 }
@@ -708,8 +736,16 @@ private fun ToneShareRow(
     onImportTone: () -> Unit,
     onExportTone: () -> Unit,
     onAiTone: () -> Unit,
-    onPasteTone: () -> Unit
+    onPasteTone: () -> Unit,
+    onOpenLibrary: () -> Unit,
+    onSaveToLibrary: () -> Unit
 ) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        AmpOutlinedButton(stringResource(R.string.editor_library), onOpenLibrary,
+            Modifier.weight(1f).testTag("open_library"))
+        AmpOutlinedButton(stringResource(R.string.editor_save_library), onSaveToLibrary,
+            Modifier.weight(1f).testTag("save_library"))
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
         AmpOutlinedButton(stringResource(R.string.editor_ai_tone), onAiTone,
             Modifier.weight(1f).testTag("ai_tone"))

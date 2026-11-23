@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -19,9 +20,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -37,7 +42,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import io.github.zz9pa.amplifree.R
@@ -77,6 +84,8 @@ internal fun Knob(
     val travelPx = with(density) { 180.dp.toPx() }
     // The drag handler must not restart while the value changes under the finger, so it reads the latest value.
     val latest by rememberUpdatedState(value)
+    val circular = LocalCircularKnobs.current
+    var dragging by remember { mutableStateOf(false) }
     Column(
         modifier = modifier.widthIn(min = MinTouchTarget).padding(horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -95,17 +104,44 @@ internal fun Knob(
                     }
                 }
                 .testTag("knob_$label")
-                .pointerInput(enabled, range) {
+                .pointerInput(enabled, range, circular) {
                     if (!enabled) return@pointerInput
                     var current = latest
-                    detectVerticalDragGestures(
-                        onDragStart = { current = latest },
-                        onDragEnd = { onCommit(current) },
-                        onDragCancel = { onCommit(current) }
-                    ) { change, dy ->
-                        change.consume()
-                        current = BlockInfo.dragged(current, -dy / travelPx, range)
-                        onPreview(current)
+                    if (circular) {
+                        // Turn the knob by turning the finger around its centre; the value follows the angle moved.
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        val radius = size.width / 2f
+                        var prev = 0.0
+                        detectDragGestures(
+                            onDragStart = { o ->
+                                current = latest; dragging = true
+                                prev = KnobMath.angle(o.x - cx, o.y - cy)
+                            },
+                            onDragEnd = { dragging = false; onCommit(current) },
+                            onDragCancel = { dragging = false; onCommit(current) }
+                        ) { change, _ ->
+                            change.consume()
+                            val dx = change.position.x - cx
+                            val dy = change.position.y - cy
+                            val dist = kotlin.math.sqrt(dx * dx + dy * dy)
+                            if (dist >= KnobMath.DEAD_ZONE * radius) {
+                                val a = KnobMath.angle(dx, dy)
+                                current = KnobMath.turned(current, KnobMath.delta(prev, a), dist, radius, range)
+                                prev = a
+                                onPreview(current)
+                            }
+                        }
+                    } else {
+                        detectVerticalDragGestures(
+                            onDragStart = { current = latest; dragging = true },
+                            onDragEnd = { dragging = false; onCommit(current) },
+                            onDragCancel = { dragging = false; onCommit(current) }
+                        ) { change, dy ->
+                            change.consume()
+                            current = BlockInfo.dragged(current, -dy / travelPx, range)
+                            onPreview(current)
+                        }
                     }
                 }
         ) {
@@ -119,10 +155,46 @@ internal fun Knob(
                 val p1 = Offset(center.x + r * cos(a).toFloat(), center.y + r * sin(a).toFloat())
                 drawLine(style.knobRing.c().copy(alpha = 0.55f), p0, p1, strokeWidth = 2f, cap = StrokeCap.Round)
             }
-            // Body.
+            // Body: soft shadow, metal rim, a body tinted with the equipment's colour, knurling, cap and a gloss.
             val body = r * 0.78f
-            drawCircle(style.knob.c(), body, center)
-            drawCircle(style.knobRing.c(), body, center, style = Stroke(width = 3f))
+            val base = style.knob.c()
+            drawCircle(Color.Black.copy(alpha = 0.45f), body * 1.05f, Offset(center.x, center.y + 3f))
+            drawCircle(
+                Brush.linearGradient(
+                    listOf(Color(0xFFF6F6F8), Color(0xFF9C9CA6), Color(0xFF3A3A42)),
+                    start = Offset(center.x - body, center.y - body), end = Offset(center.x + body, center.y + body)
+                ), body, center
+            )
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(lerp(base, Color.White, 0.22f), base, lerp(base, Color.Black, 0.5f)),
+                    center = Offset(center.x - body * 0.25f, center.y - body * 0.3f), radius = body * 1.2f
+                ), body * 0.9f, center
+            )
+            drawCircle(style.knobRing.c(), body * 0.9f, center, style = Stroke(width = 2f))
+            for (i in 0 until 24) {
+                val ka = Math.toRadians(i * 15.0)
+                drawLine(
+                    Color.Black.copy(alpha = 0.35f),
+                    Offset(center.x + body * 0.8f * cos(ka).toFloat(), center.y + body * 0.8f * sin(ka).toFloat()),
+                    Offset(center.x + body * 0.88f * cos(ka).toFloat(), center.y + body * 0.88f * sin(ka).toFloat()),
+                    strokeWidth = 1.5f
+                )
+            }
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(lerp(base, Color.White, 0.4f), lerp(base, Color.Black, 0.2f)),
+                    center = Offset(center.x - body * 0.15f, center.y - body * 0.2f), radius = body * 0.6f
+                ), body * 0.52f, center
+            )
+            drawCircle(Color.Black.copy(alpha = 0.5f), body * 0.52f, center, style = Stroke(width = 1.5f))
+            drawOval(
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.34f), Color.Transparent),
+                    startY = center.y - body * 0.85f, endY = center.y - body * 0.05f
+                ),
+                topLeft = Offset(center.x - body * 0.62f, center.y - body * 0.85f), size = Size(body * 1.24f, body * 0.8f)
+            )
             // Value arc.
             drawArc(
                 color = style.pointer.c().copy(alpha = if (enabled) 0.9f else 0.35f),
@@ -146,6 +218,17 @@ internal fun Knob(
             modifier = Modifier.widthIn(max = 76.dp)
         )
         Text(display, color = style.label.c().copy(alpha = 0.7f), fontSize = 11.sp)
+        // While turning, the finger covers the knob: show the value above it.
+        if (dragging) {
+            Popup(alignment = Alignment.TopCenter, offset = IntOffset(0, -with(density) { 44.dp.roundToPx() })) {
+                Surface(shape = RoundedCornerShape(8.dp), color = Color(0xE6101014)) {
+                    Text(
+                        "$label  $display", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -275,9 +358,30 @@ private fun BlockPanel(
         border = BorderStroke(2.dp, style.plateEdge.c()),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("block_panel_${block.symbol}")
     ) {
-        Column(Modifier.padding(14.dp)) {
+        var on by rememberSaveable(block.symbol, revision) { mutableStateOf(enable?.record?.asBool ?: true) }
+        val plate = style.plate.c()
+        val screwFace = Color(0xFFB8B8C0)
+        Column(
+            Modifier
+                .clip(RoundedCornerShape(14.dp))
+                .background(Brush.verticalGradient(listOf(lerp(plate, Color.White, 0.1f), plate, lerp(plate, Color.Black, 0.22f))))
+                .drawBehind {
+                    // Four screws in the corners.
+                    val inset = 11.dp.toPx()
+                    val rad = 3.5.dp.toPx()
+                    for (x in listOf(inset, size.width - inset)) for (y in listOf(inset, size.height - inset)) {
+                        drawCircle(Color.Black.copy(alpha = 0.4f), rad, Offset(x, y + 1.5f))
+                        drawCircle(
+                            Brush.radialGradient(listOf(Color.White, screwFace, Color(0xFF5C5C66)), center = Offset(x - rad * 0.3f, y - rad * 0.3f), radius = rad * 1.4f),
+                            rad, Offset(x, y)
+                        )
+                        drawLine(Color(0xFF26262C), Offset(x - rad * 0.6f, y - rad * 0.15f), Offset(x + rad * 0.6f, y + rad * 0.15f), strokeWidth = 1.4f, cap = StrokeCap.Round)
+                    }
+                }
+                .padding(14.dp)
+        ) {
             ArtKinds.forBlock(block.symbol, block.flow)?.let { kind ->
-                GearArt(kind, style, Modifier.align(Alignment.CenterHorizontally).height(84.dp).testTag("panel_art"))
+                GearArt(kind, style, Modifier.align(Alignment.CenterHorizontally).height(84.dp).testTag("panel_art"), led = if (enable != null) on else null)
                 Spacer(Modifier.height(8.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -294,7 +398,6 @@ private fun BlockPanel(
                         .testTag("panel_model")
                 )
                 if (enable != null) {
-                    var on by rememberSaveable(block.symbol, revision) { mutableStateOf(enable.record.asBool) }
                     val enableDescription = stringResource(R.string.graphic_enable_description, BlockInfo.caption(block.symbol))
                     Switch(
                         checked = on,
@@ -325,7 +428,9 @@ private fun BlockPanel(
             if (floats.isEmpty()) {
                 Text(stringResource(R.string.graphic_no_knobs), color = style.label.c().copy(alpha = 0.7f), fontSize = 13.sp)
             }
-            floats.chunked(4).forEach { row ->
+            // Phones: 4 knobs per row; a tablet or a wide window has room for 6.
+            val perRow = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 6 else 4
+            floats.chunked(perRow).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     row.forEach { p ->
                         val v0 = p.record.asFloat

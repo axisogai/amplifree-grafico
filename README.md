@@ -73,6 +73,20 @@ These are additions of this fork. The original list editor is still there and ca
 - **Paste tone / share to Amplifree:** apply a tone copied from a chat (the JSON may have text or a code fence around
   it), or share or open a `.json` file with Amplifree from another app. In both cases the tone is checked as for any
   import and you are asked before anything is applied.
+- **Tone library (local):** keep tones on the phone with "Save to library" (the tone being edited, or one you are about
+  to import) and load them later from "Library". Stored in the app's private storage, up to 200 tones; nothing is
+  uploaded. Loading from the library asks for confirmation like any import. This is not the Line 6 cloud library.
+- **Circular knobs:** in the graphic view a knob turns by moving a finger around it (clockwise raises); moving the finger
+  away from the centre gives finer control, and a bubble above shows the value while turning. The "Knobs" button
+  switches back to the vertical drag; the choice is remembered. TalkBack can still adjust every knob.
+- **Hardware look:** knobs with a metal rim, knurling, cap and gloss, tinted with the original equipment's colour;
+  panels with a gradient and corner screws; a lamp that glows while a block is on; metal-style bottom buttons.
+- **Tablets / wide windows:** the graphic view keeps a centred column up to 720 dp and shows 6 knobs per row from
+  600 dp wide (4 on a phone). The same APK runs on phones and tablets in either orientation.
+- **Offline view:** while the amp is connected, the last tone read from it is kept on the phone. When the amp cannot
+  be reached, the editor shows that copy (view only, with a "Connect" bar on top) instead of an empty connect screen.
+  Nothing is sent to the amp from the copy; the first ever launch, with no copy yet, still shows the connect screen.
+- **Start screen:** a dark system start screen (Android 12+) followed by a ~1 s animation drawn in code; tap to skip.
 
 The names of the original equipment and their brands belong to their owners and are used only to identify what
 each model imitates.
