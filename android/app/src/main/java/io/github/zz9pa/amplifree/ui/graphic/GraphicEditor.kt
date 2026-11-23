@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -37,7 +38,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import io.github.zz9pa.amplifree.R
@@ -77,6 +80,8 @@ internal fun Knob(
     val travelPx = with(density) { 180.dp.toPx() }
     // The drag handler must not restart while the value changes under the finger, so it reads the latest value.
     val latest by rememberUpdatedState(value)
+    val circular = LocalCircularKnobs.current
+    var dragging by remember { mutableStateOf(false) }
     Column(
         modifier = modifier.widthIn(min = MinTouchTarget).padding(horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -95,17 +100,44 @@ internal fun Knob(
                     }
                 }
                 .testTag("knob_$label")
-                .pointerInput(enabled, range) {
+                .pointerInput(enabled, range, circular) {
                     if (!enabled) return@pointerInput
                     var current = latest
-                    detectVerticalDragGestures(
-                        onDragStart = { current = latest },
-                        onDragEnd = { onCommit(current) },
-                        onDragCancel = { onCommit(current) }
-                    ) { change, dy ->
-                        change.consume()
-                        current = BlockInfo.dragged(current, -dy / travelPx, range)
-                        onPreview(current)
+                    if (circular) {
+                        // Turn the knob by turning the finger around its centre; the value follows the angle moved.
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        val radius = size.width / 2f
+                        var prev = 0.0
+                        detectDragGestures(
+                            onDragStart = { o ->
+                                current = latest; dragging = true
+                                prev = KnobMath.angle(o.x - cx, o.y - cy)
+                            },
+                            onDragEnd = { dragging = false; onCommit(current) },
+                            onDragCancel = { dragging = false; onCommit(current) }
+                        ) { change, _ ->
+                            change.consume()
+                            val dx = change.position.x - cx
+                            val dy = change.position.y - cy
+                            val dist = kotlin.math.sqrt(dx * dx + dy * dy)
+                            if (dist >= KnobMath.DEAD_ZONE * radius) {
+                                val a = KnobMath.angle(dx, dy)
+                                current = KnobMath.turned(current, KnobMath.delta(prev, a), dist, radius, range)
+                                prev = a
+                                onPreview(current)
+                            }
+                        }
+                    } else {
+                        detectVerticalDragGestures(
+                            onDragStart = { current = latest; dragging = true },
+                            onDragEnd = { dragging = false; onCommit(current) },
+                            onDragCancel = { dragging = false; onCommit(current) }
+                        ) { change, dy ->
+                            change.consume()
+                            current = BlockInfo.dragged(current, -dy / travelPx, range)
+                            onPreview(current)
+                        }
                     }
                 }
         ) {
@@ -146,6 +178,17 @@ internal fun Knob(
             modifier = Modifier.widthIn(max = 76.dp)
         )
         Text(display, color = style.label.c().copy(alpha = 0.7f), fontSize = 11.sp)
+        // While turning, the finger covers the knob: show the value above it.
+        if (dragging) {
+            Popup(alignment = Alignment.TopCenter, offset = IntOffset(0, -with(density) { 44.dp.roundToPx() })) {
+                Surface(shape = RoundedCornerShape(8.dp), color = Color(0xE6101014)) {
+                    Text(
+                        "$label  $display", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
     }
 }
 

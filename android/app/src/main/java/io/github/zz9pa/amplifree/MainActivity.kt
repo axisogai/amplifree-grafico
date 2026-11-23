@@ -389,6 +389,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                var showIntro by rememberSaveable { mutableStateOf(true) }
+                if (showIntro) io.github.zz9pa.amplifree.ui.graphic.SplashIntro { showIntro = false }
             }
         }
     }

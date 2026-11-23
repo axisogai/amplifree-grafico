@@ -188,4 +188,6 @@
     <string name="library_delete_body">“%1$s” will be removed from this phone. The amp is not changed.</string>
     <string name="library_saved">Saved to the library</string>
     <string name="library_save_failed">Could not save (not a tone, or the library is full)</string>
+    <string name="knob_mode_circular">Knobs: circular</string>
+    <string name="knob_mode_vertical">Knobs: vertical</string>
 </resources>

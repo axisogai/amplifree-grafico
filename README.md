@@ -76,6 +76,10 @@ These are additions of this fork. The original list editor is still there and ca
 - **Tone library (local):** keep tones on the phone with "Save to library" (the tone being edited, or one you are about
   to import) and load them later from "Library". Stored in the app's private storage, up to 200 tones; nothing is
   uploaded. Loading from the library asks for confirmation like any import. This is not the Line 6 cloud library.
+- **Circular knobs:** in the graphic view a knob turns by moving a finger around it (clockwise raises); moving the finger
+  away from the centre gives finer control, and a bubble above shows the value while turning. The "Knobs" button
+  switches back to the vertical drag; the choice is remembered. TalkBack can still adjust every knob.
+- **Start screen:** a dark system start screen (Android 12+) followed by a ~1 s animation drawn in code; tap to skip.
 
 The names of the original equipment and their brands belong to their owners and are used only to identify what
 each model imitates.

@@ -399,12 +399,31 @@ fun SignalChainEditorScreen(
         }
 
         if (graphic) {
+            val appContext = androidx.compose.ui.platform.LocalContext.current
+            var circular by remember { mutableStateOf(io.github.zz9pa.amplifree.ui.graphic.KnobPrefs.circular(appContext)) }
+            androidx.compose.runtime.CompositionLocalProvider(
+                io.github.zz9pa.amplifree.ui.graphic.LocalCircularKnobs provides circular
+            ) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("signal_chain_editor")) {
                 header()
-                TextButton(
-                    onClick = { graphic = false },
-                    modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = MinTouchTarget).testTag("view_toggle")
-                ) { Text(stringResource(R.string.editor_view_list), color = AmpGold, fontWeight = FontWeight.Bold) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = { graphic = false },
+                        modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = MinTouchTarget).testTag("view_toggle")
+                    ) { Text(stringResource(R.string.editor_view_list), color = AmpGold, fontWeight = FontWeight.Bold) }
+                    TextButton(
+                        onClick = {
+                            circular = !circular
+                            io.github.zz9pa.amplifree.ui.graphic.KnobPrefs.setCircular(appContext, circular)
+                        },
+                        modifier = Modifier.heightIn(min = MinTouchTarget).testTag("knob_mode")
+                    ) {
+                        Text(
+                            stringResource(if (circular) R.string.knob_mode_circular else R.string.knob_mode_vertical),
+                            color = AmpGold, fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
                 if (masterVolume != null) {
                     var shown by remember(masterVolume) { mutableFloatStateOf(masterVolume) }
                     Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -430,6 +449,7 @@ fun SignalChainEditorScreen(
                     onOpenList = { graphic = false }
                 )
                 Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) { footer() }
+            }
             }
         } else if (!wide) {
             Column(Modifier.fillMaxSize()) {
