@@ -20,9 +20,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -151,10 +155,46 @@ internal fun Knob(
                 val p1 = Offset(center.x + r * cos(a).toFloat(), center.y + r * sin(a).toFloat())
                 drawLine(style.knobRing.c().copy(alpha = 0.55f), p0, p1, strokeWidth = 2f, cap = StrokeCap.Round)
             }
-            // Body.
+            // Body: soft shadow, metal rim, a body tinted with the equipment's colour, knurling, cap and a gloss.
             val body = r * 0.78f
-            drawCircle(style.knob.c(), body, center)
-            drawCircle(style.knobRing.c(), body, center, style = Stroke(width = 3f))
+            val base = style.knob.c()
+            drawCircle(Color.Black.copy(alpha = 0.45f), body * 1.05f, Offset(center.x, center.y + 3f))
+            drawCircle(
+                Brush.linearGradient(
+                    listOf(Color(0xFFF6F6F8), Color(0xFF9C9CA6), Color(0xFF3A3A42)),
+                    start = Offset(center.x - body, center.y - body), end = Offset(center.x + body, center.y + body)
+                ), body, center
+            )
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(lerp(base, Color.White, 0.22f), base, lerp(base, Color.Black, 0.5f)),
+                    center = Offset(center.x - body * 0.25f, center.y - body * 0.3f), radius = body * 1.2f
+                ), body * 0.9f, center
+            )
+            drawCircle(style.knobRing.c(), body * 0.9f, center, style = Stroke(width = 2f))
+            for (i in 0 until 24) {
+                val ka = Math.toRadians(i * 15.0)
+                drawLine(
+                    Color.Black.copy(alpha = 0.35f),
+                    Offset(center.x + body * 0.8f * cos(ka).toFloat(), center.y + body * 0.8f * sin(ka).toFloat()),
+                    Offset(center.x + body * 0.88f * cos(ka).toFloat(), center.y + body * 0.88f * sin(ka).toFloat()),
+                    strokeWidth = 1.5f
+                )
+            }
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(lerp(base, Color.White, 0.4f), lerp(base, Color.Black, 0.2f)),
+                    center = Offset(center.x - body * 0.15f, center.y - body * 0.2f), radius = body * 0.6f
+                ), body * 0.52f, center
+            )
+            drawCircle(Color.Black.copy(alpha = 0.5f), body * 0.52f, center, style = Stroke(width = 1.5f))
+            drawOval(
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.34f), Color.Transparent),
+                    startY = center.y - body * 0.85f, endY = center.y - body * 0.05f
+                ),
+                topLeft = Offset(center.x - body * 0.62f, center.y - body * 0.85f), size = Size(body * 1.24f, body * 0.8f)
+            )
             // Value arc.
             drawArc(
                 color = style.pointer.c().copy(alpha = if (enabled) 0.9f else 0.35f),
@@ -318,9 +358,30 @@ private fun BlockPanel(
         border = BorderStroke(2.dp, style.plateEdge.c()),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("block_panel_${block.symbol}")
     ) {
-        Column(Modifier.padding(14.dp)) {
+        var on by rememberSaveable(block.symbol, revision) { mutableStateOf(enable?.record?.asBool ?: true) }
+        val plate = style.plate.c()
+        val screwFace = Color(0xFFB8B8C0)
+        Column(
+            Modifier
+                .clip(RoundedCornerShape(14.dp))
+                .background(Brush.verticalGradient(listOf(lerp(plate, Color.White, 0.1f), plate, lerp(plate, Color.Black, 0.22f))))
+                .drawBehind {
+                    // Four screws in the corners.
+                    val inset = 11.dp.toPx()
+                    val rad = 3.5.dp.toPx()
+                    for (x in listOf(inset, size.width - inset)) for (y in listOf(inset, size.height - inset)) {
+                        drawCircle(Color.Black.copy(alpha = 0.4f), rad, Offset(x, y + 1.5f))
+                        drawCircle(
+                            Brush.radialGradient(listOf(Color.White, screwFace, Color(0xFF5C5C66)), center = Offset(x - rad * 0.3f, y - rad * 0.3f), radius = rad * 1.4f),
+                            rad, Offset(x, y)
+                        )
+                        drawLine(Color(0xFF26262C), Offset(x - rad * 0.6f, y - rad * 0.15f), Offset(x + rad * 0.6f, y + rad * 0.15f), strokeWidth = 1.4f, cap = StrokeCap.Round)
+                    }
+                }
+                .padding(14.dp)
+        ) {
             ArtKinds.forBlock(block.symbol, block.flow)?.let { kind ->
-                GearArt(kind, style, Modifier.align(Alignment.CenterHorizontally).height(84.dp).testTag("panel_art"))
+                GearArt(kind, style, Modifier.align(Alignment.CenterHorizontally).height(84.dp).testTag("panel_art"), led = if (enable != null) on else null)
                 Spacer(Modifier.height(8.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -337,7 +398,6 @@ private fun BlockPanel(
                         .testTag("panel_model")
                 )
                 if (enable != null) {
-                    var on by rememberSaveable(block.symbol, revision) { mutableStateOf(enable.record.asBool) }
                     val enableDescription = stringResource(R.string.graphic_enable_description, BlockInfo.caption(block.symbol))
                     Switch(
                         checked = on,

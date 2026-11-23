@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -15,7 +16,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 
 /** Draws a silhouette from [ArtData] in the colours of [style]. Decorative: it says nothing to TalkBack. */
 @Composable
-internal fun GearArt(kind: String, style: GearStyle, modifier: Modifier = Modifier) {
+internal fun GearArt(kind: String, style: GearStyle, modifier: Modifier = Modifier, led: Boolean? = null) {
     val ops = ArtData.KINDS[kind] ?: return
     Canvas(modifier.aspectRatio(100f / 60f).clearAndSetSemantics {}) {
         val k = size.width / 100f
@@ -29,6 +30,19 @@ internal fun GearArt(kind: String, style: GearStyle, modifier: Modifier = Modifi
             else -> null
         }
         for (op in ops) drawOp(op, k, ::role)
+        // A lamp in the corner: glowing while the block is on, dark when it is off. Not shown for blocks without a switch.
+        if (led != null) {
+            val c = Offset(93f * k, 7f * k)
+            if (led) drawCircle(
+                Brush.radialGradient(listOf(Color(0xCCFF5A33), Color(0x00FF5A33)), center = c, radius = 7f * k), 7f * k, c
+            )
+            drawCircle(
+                if (led) Brush.radialGradient(listOf(Color(0xFFFF9A6B), Color(0xFFFF4D2A), Color(0xFF7A1608)), center = c, radius = 2.4f * k)
+                else Brush.radialGradient(listOf(Color(0xFF5A3A36), Color(0xFF2A1614)), center = c, radius = 2.4f * k),
+                2.4f * k, c
+            )
+            drawCircle(Color.Black.copy(alpha = 0.6f), 2.4f * k, c, style = Stroke(width = 0.5f * k))
+        }
     }
 }
 

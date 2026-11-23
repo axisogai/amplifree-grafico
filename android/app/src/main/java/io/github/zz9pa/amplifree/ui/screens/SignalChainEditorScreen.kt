@@ -703,12 +703,10 @@ private fun EditorFooter(
             }
         }
         val actions: @Composable (Modifier) -> Unit = { mod ->
-            Button(
-                onClick = onSave,
-                enabled = isConnected,
-                modifier = mod.heightIn(min = MinTouchTarget).testTag("save_button"),
-                colors = ButtonDefaults.buttonColors(containerColor = AmpGold, contentColor = AmpMetallicDark)
-            ) { Text(stringResource(R.string.editor_save), fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+            io.github.zz9pa.amplifree.ui.components.AmpPrimaryButton(
+                stringResource(R.string.editor_save), onSave,
+                mod.testTag("save_button"), enabled = isConnected
+            )
         }
         if (wide) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

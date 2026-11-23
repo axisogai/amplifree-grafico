@@ -27,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -409,7 +410,16 @@ internal fun BottomNavigation(selectedTab: Int, onSelectTab: (Int) -> Unit) {
     NavigationBar(
         containerColor = AmpSurface,
         contentColor = AmpGold,
-        windowInsets = WindowInsets.navigationBars
+        windowInsets = WindowInsets.navigationBars,
+        modifier = Modifier.drawBehind {
+            // A thin lit edge on top, like the edge of a metal panel.
+            drawLine(
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f),
+                androidx.compose.ui.geometry.Offset(0f, 1f),
+                androidx.compose.ui.geometry.Offset(size.width, 1f),
+                strokeWidth = 2f
+            )
+        }
     ) {
         NAV_ITEMS.forEach { item ->
             val selected = selectedTab == item.index

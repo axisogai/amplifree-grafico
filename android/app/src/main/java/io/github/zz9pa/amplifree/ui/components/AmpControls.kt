@@ -1,6 +1,10 @@
 package io.github.zz9pa.amplifree.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -12,7 +16,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -45,7 +55,7 @@ fun AmpButton(
     ) { Text(text, fontWeight = FontWeight.Bold, fontSize = 13.sp, textAlign = TextAlign.Center) }
 }
 
-/** Secondary button with the gold outline. */
+/** Secondary button: a metal key with a lit edge. Dims when disabled. */
 @Composable
 fun AmpOutlinedButton(
     text: String,
@@ -53,15 +63,54 @@ fun AmpOutlinedButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        border = BorderStroke(1.dp, if (enabled) AmpGold else AmpSurfaceVariant),
-        modifier = modifier.heightIn(min = MinTouchTarget)
+    val shape = RoundedCornerShape(12.dp)
+    val face = if (enabled) listOf(Color(0xFF3F4147), Color(0xFF26282C)) else listOf(Color(0xFF2A2C30), Color(0xFF232528))
+    val edge = if (enabled) listOf(AmpGold, AmpGold.copy(alpha = 0.45f)) else listOf(AmpSurfaceVariant, AmpSurfaceVariant)
+    Box(
+        modifier = modifier
+            .heightIn(min = MinTouchTarget)
+            .shadow(if (enabled) 3.dp else 0.dp, shape)
+            .clip(shape)
+            .background(Brush.verticalGradient(face))
+            .border(BorderStroke(1.dp, Brush.verticalGradient(edge)), shape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text,
             color = if (enabled) AmpGold else AmpTextSecondary,
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+/** Main action: a gold key with a highlight on top. */
+@Composable
+fun AmpPrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val face = if (enabled) listOf(lerp(AmpGold, Color.White, 0.3f), AmpGold, lerp(AmpGold, Color.Black, 0.2f))
+    else listOf(AmpSurfaceVariant, AmpSurfaceVariant)
+    Box(
+        modifier = modifier
+            .heightIn(min = MinTouchTarget)
+            .shadow(if (enabled) 4.dp else 0.dp, shape)
+            .clip(shape)
+            .background(Brush.verticalGradient(face))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text,
+            color = if (enabled) AmpMetallicDark else AmpTextSecondary,
             fontWeight = FontWeight.Bold,
             fontSize = 13.sp,
             textAlign = TextAlign.Center
