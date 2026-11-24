@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
@@ -22,10 +24,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -250,31 +254,43 @@ private fun ChainStrip(tiles: List<Tile>, selected: String?, onSelect: (String) 
                 t.model?.let { append(", ").append(ModelNames.name(it)) }
                 if (t.on != null) append(if (t.on) ", on" else ", off")
             }
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = t.style.plate.c().copy(alpha = if (off) 0.5f else 1f),
-                border = BorderStroke(if (sel) 2.dp else 1.dp, if (sel) Color(0xFFF2A93B) else t.style.plateEdge.c()),
+            Box(
                 modifier = Modifier
-                    .size(width = 84.dp, height = 72.dp)
+                    .size(width = 80.dp, height = 112.dp)
+                    .graphicsLayer { alpha = if (off) 0.62f else 1f }
+                    .shadow(if (sel) 10.dp else 0.dp, RoundedCornerShape(12.dp), ambientColor = Color(0xFFF2A93B), spotColor = Color(0xFFF2A93B))
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF242A32), Color(0xFF15181D))))
+                    .border(if (sel) 2.dp else 1.dp, if (sel) Color(0xFFF2A93B) else Color(0xFF2B3037), RoundedCornerShape(12.dp))
                     .clickable(role = Role.Tab) { onSelect(t.symbol) }
                     .semantics { contentDescription = desc }
                     .testTag("tile_${t.symbol}")
             ) {
-                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(t.caption, color = t.style.label.c(), fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f))
-                        if (t.on != null) Box(
-                            Modifier.size(8.dp).background(
-                                if (t.on) Color(0xFF48D880) else Color(0xFF555B63), RoundedCornerShape(4.dp)
-                            )
-                        )
-                    }
+                // A band in the colour of the equipment, then the slot name, the model, and a lamp.
+                Box(Modifier.fillMaxWidth().height(8.dp).background(t.style.plate.c()))
+                Column(
+                    Modifier.fillMaxSize().padding(top = 18.dp, start = 4.dp, end = 4.dp, bottom = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        t.caption, color = Color(0xFFE9ECEF), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                        fontFamily = io.github.zz9pa.amplifree.ui.theme.BarlowCondensed, maxLines = 1
+                    )
                     Text(
                         t.model?.let { ModelNames.name(it) } ?: "",
-                        color = t.style.label.c().copy(alpha = 0.8f), fontSize = 10.sp, maxLines = 2,
-                        overflow = TextOverflow.Ellipsis, lineHeight = 12.sp
+                        color = Color(0xFF9AA3AD), fontSize = 11.sp, maxLines = 2, textAlign = TextAlign.Center,
+                        overflow = TextOverflow.Ellipsis, lineHeight = 13.sp, modifier = Modifier.padding(top = 4.dp)
                     )
+                    Spacer(Modifier.weight(1f))
+                    if (t.on != null) {
+                        Box(
+                            Modifier
+                                .size(14.dp)
+                                .then(if (t.on) Modifier.shadow(6.dp, CircleShape, ambientColor = Color(0xFF3DDC84), spotColor = Color(0xFF3DDC84)) else Modifier)
+                                .background(if (t.on) Color(0xFF3DDC84) else Color(0xFF3A3F46), CircleShape)
+                                .border(1.dp, Color(0xFF0A0B0D), CircleShape)
+                        )
+                    }
                 }
             }
         }
