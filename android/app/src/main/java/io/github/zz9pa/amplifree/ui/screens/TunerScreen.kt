@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -17,9 +18,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -67,7 +70,7 @@ fun TunerScreen(
 
     val animatedCents by animateFloatAsState(targetValue = tunerState.centsOffset, label = "centsNeedle")
     val inTuneColor by animateColorAsState(
-        targetValue = if (tunerState.isInTune) AmpGreenLED else AmpRedLED,
+        targetValue = if (tunerState.isInTune) AmpGreenLED else AmpGold,
         label = "inTuneColor"
     )
     val fontScale = LocalDensity.current.fontScale
@@ -75,12 +78,7 @@ fun TunerScreen(
     BoxWithConstraints(modifier = modifier.fillMaxSize().background(AmpMetallicDark)) {
         val wide = maxWidth >= WIDE_CONTENT_MIN_WIDTH
         // The gauge grows a little with the font size but always fits what is on screen.
-        val wanted = 260.dp * fontScale.coerceIn(1f, 1.4f)
-        val gaugeSize: Dp = if (wide) {
-            wanted.coerceAtMost(maxHeight - 32.dp)
-        } else {
-            wanted.coerceAtMost(maxWidth - 32.dp)
-        }.coerceAtLeast(160.dp)
+        val gaugeSize: Dp = if (wide) (maxWidth / 2 - 40.dp).coerceIn(260.dp, 460.dp) else (maxWidth - 32.dp).coerceAtLeast(260.dp)
 
         if (wide) {
             Row(
@@ -122,25 +120,18 @@ fun TunerScreen(
 
 @Composable
 private fun TunerTitle() {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = stringResource(R.string.tuner_title),
-            style = MaterialTheme.typography.titleMedium,
-            color = AmpGold,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 1.2.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { heading() }
-        )
-        Text(
-            text = stringResource(R.string.tuner_subtitle),
-            style = MaterialTheme.typography.bodySmall,
-            color = AmpTextSecondary
-        )
-    }
+    Text(
+        text = stringResource(R.string.tuner_title).uppercase(),
+        fontFamily = BarlowCondensed,
+        fontWeight = FontWeight.Bold,
+        fontSize = 20.sp,
+        letterSpacing = 3.2.sp,
+        color = AmpGold,
+        modifier = Modifier.fillMaxWidth().semantics { heading() }
+    )
 }
 
-/** Circular gauge with the needle, the note name and the cents readout. */
+/** The meter in a card (arc, ticks, needle), then the note, the cents readout and a hint. */
 @Composable
 private fun TunerGauge(tunerState: TunerState, animatedCents: Float, inTuneColor: androidx.compose.ui.graphics.Color, size: Dp) {
     val noteLabel = "${tunerState.noteName}${tunerState.octave}"
@@ -153,148 +144,148 @@ private fun TunerGauge(tunerState: TunerState, animatedCents: Float, inTuneColor
             else stringResource(R.string.tuner_gauge_cents, tunerState.centsOffset)
         )
     } else stringResource(R.string.tuner_gauge_none)
+    val cardShape = RoundedCornerShape(20.dp)
 
-    Box(
-        contentAlignment = Alignment.Center,
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .size(size)
+            .width(size)
             // The whole gauge is one spoken item that describes the current reading.
             .semantics(mergeDescendants = true) { contentDescription = description }
             .testTag("tuner_gauge")
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val center = Offset(this.size.width / 2f, this.size.height / 2f)
-            val radius = (this.size.width / 2f) - 20.dp.toPx()
-
-            // Gauge Arc Track
-            drawArc(
-                color = AmpSurfaceVariant,
-                startAngle = 180f,
-                sweepAngle = 180f,
-                useCenter = false,
-                style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
-            )
-
-            // Scale Ticks (-50 to +50 cents)
-            for (cents in -50..50 step 10) {
-                val angle = 270f + (cents / 50f * 80f)
-                val rad = Math.toRadians(angle.toDouble())
-                val innerR = radius - (if (cents == 0) 16.dp.toPx() else 10.dp.toPx())
-                val outerR = radius + 4.dp.toPx()
-
-                val startX = center.x + innerR * cos(rad).toFloat()
-                val startY = center.y + innerR * sin(rad).toFloat()
-                val endX = center.x + outerR * cos(rad).toFloat()
-                val endY = center.y + outerR * sin(rad).toFloat()
-
-                drawLine(
-                    color = if (cents == 0) AmpGreenLED else AmpTextSecondary.copy(alpha = 0.6f),
-                    start = Offset(startX, startY),
-                    end = Offset(endX, endY),
-                    strokeWidth = if (cents == 0) 4.dp.toPx() else 2.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(AmpCard, AmpSurface)))
+                .border(1.dp, AmpSurfaceVariant, cardShape)
+                .padding(start = 8.dp, end = 8.dp, top = 16.dp)
+        ) {
+            Box(Modifier.fillMaxWidth().aspectRatio(342f / 196f)) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val u = this.size.width / 342f
+                    val cx = 171f * u
+                    val cy = 178f * u
+                    fun pt(deg: Float, r: Float): Offset {
+                        val t = Math.toRadians(deg.toDouble())
+                        return Offset(cx + r * u * sin(t).toFloat(), cy - r * u * cos(t).toFloat())
+                    }
+                    // The in-tune zone.
+                    val zr = 123f * u
+                    drawArc(
+                        color = AmpGreenLED.copy(alpha = 0.35f), startAngle = 270f - 5.5f, sweepAngle = 11f, useCenter = false,
+                        topLeft = Offset(cx - zr, cy - zr), size = androidx.compose.ui.geometry.Size(zr * 2, zr * 2),
+                        style = Stroke(width = 22f * u)
+                    )
+                    for (c in -50..50 step 5) {
+                        val major = c % 25 == 0
+                        drawLine(
+                            if (major) AmpTextPrimary else androidx.compose.ui.graphics.Color(0xFF7D8691),
+                            pt(c * 1.1f, if (major) 112f else 120f), pt(c * 1.1f, 134f),
+                            strokeWidth = (if (major) 3f else 2f) * u, cap = StrokeCap.Round
+                        )
+                    }
+                    // Needle: a slim triangle turned around the hub.
+                    val needle = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(168f * u, cy); lineTo(171f * u, 50f * u); lineTo(174f * u, cy); close()
+                    }
+                    rotate(animatedCents.coerceIn(-50f, 50f) * 1.1f, Offset(cx, cy)) {
+                        drawPath(needle, AmpGold)
+                    }
+                    drawCircle(
+                        androidx.compose.ui.graphics.Brush.radialGradient(
+                            listOf(androidx.compose.ui.graphics.Color(0xFF8B929B), androidx.compose.ui.graphics.Color(0xFF23272D)),
+                            center = Offset(cx - 4f * u, cy - 5f * u), radius = 18f * u
+                        ), 13f * u, Offset(cx, cy)
+                    )
+                    drawCircle(androidx.compose.ui.graphics.Color(0xFF0A0B0D), 13f * u, Offset(cx, cy), style = Stroke(width = 1.5f * u))
+                }
+                Text("♭", color = AmpTextSecondary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.align(Alignment.TopStart).padding(start = 28.dp, top = 22.dp))
+                Text("♯", color = AmpTextSecondary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(end = 28.dp, top = 22.dp))
             }
-
-            // Dynamic Needle
-            val needleAngle = 270f + (animatedCents / 50f * 80f)
-            val needleRad = Math.toRadians(needleAngle.toDouble())
-            val needleLength = radius * 0.88f
-
-            val needleX = center.x + needleLength * cos(needleRad).toFloat()
-            val needleY = center.y + needleLength * sin(needleRad).toFloat()
-
-            drawLine(
-                color = inTuneColor,
-                start = center,
-                end = Offset(needleX, needleY),
-                strokeWidth = 5.dp.toPx(),
-                cap = StrokeCap.Round
-            )
-
-            // Pivot Center
-            drawCircle(
-                color = inTuneColor,
-                radius = 12.dp.toPx(),
-                center = center
-            )
+            Row(
+                Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("−50¢", color = AmpTextSecondary, fontSize = 12.sp)
+                Text("0", color = AmpTextSecondary, fontSize = 12.sp)
+                Text("+50¢", color = AmpTextSecondary, fontSize = 12.sp)
+            }
         }
 
-        // Central Note & Hz Display, below the needle's pivot so the needle never crosses the note.
-        // The big note name stops growing at 130% font scale so it stays inside the dial; the
-        // smaller texts keep scaling with the system setting.
-        val density = LocalDensity.current
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(top = size * 0.5f)
+        Row(
+            Modifier.padding(top = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            CompositionLocalProvider(
-                LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))
-            ) {
+            Row(verticalAlignment = Alignment.Top) {
                 Text(
-                    text = if (tunerState.signalDetected) noteLabel else "—",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = inTuneColor,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 54.sp
+                    if (tunerState.signalDetected) tunerState.noteName else "—",
+                    fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold, fontSize = 96.sp,
+                    color = inTuneColor, lineHeight = 96.sp
+                )
+                if (tunerState.signalDetected) Text(
+                    "${tunerState.octave}", fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold, fontSize = 32.sp,
+                    color = AmpTextPrimary, modifier = Modifier.padding(top = 14.dp)
                 )
             }
-
-            Text(
-                text = if (tunerState.signalDetected) stringResource(R.string.tuner_hz, tunerState.currentFrequency)
-                else stringResource(R.string.tuner_play_note),
-                style = MaterialTheme.typography.titleMedium,
-                color = AmpTextPrimary,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = if (tunerState.isInTune) AmpGreenLED.copy(alpha = 0.2f) else AmpRedLED.copy(alpha = 0.2f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, inTuneColor),
-                modifier = Modifier.padding(top = 8.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = when {
                         !tunerState.signalDetected -> stringResource(R.string.tuner_no_signal)
                         tunerState.isInTune -> stringResource(R.string.tuner_in_tune)
                         else -> stringResource(R.string.tuner_cents, tunerState.centsOffset)
                     },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = inTuneColor,
-                    fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                    fontFamily = BarlowCondensed, fontWeight = FontWeight.SemiBold, fontSize = 34.sp, color = inTuneColor
+                )
+                Text(
+                    text = if (tunerState.signalDetected) stringResource(R.string.tuner_hz, tunerState.currentFrequency)
+                    else stringResource(R.string.tuner_play_note),
+                    color = AmpTextSecondary, fontSize = 14.sp
                 )
             }
+        }
+
+        // What to do with the string.
+        val hint = when {
+            !tunerState.signalDetected -> null
+            tunerState.isInTune -> R.string.tuner_hint_ok
+            tunerState.centsOffset < 0 -> R.string.tuner_hint_up
+            else -> R.string.tuner_hint_down
+        }
+        if (hint != null) Row(
+            Modifier.padding(top = 14.dp).fillMaxWidth().heightIn(min = 44.dp)
+                .clip(RoundedCornerShape(12.dp)).background(AmpSurface)
+                .border(1.dp, AmpSurfaceVariant, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(stringResource(hint), color = AmpTextPrimary, fontSize = 14.sp, textAlign = TextAlign.Center)
         }
     }
 }
 
-/** The six strings: tap one to pin the tuner to it, tap again for automatic detection. */
+/** The six strings as round keys: tap one to pin the tuner to it, tap again for automatic detection. */
 @Composable
 private fun StringSelector(
     tunerState: TunerState,
     tunerEngine: TunerEngine,
     inTuneColor: androidx.compose.ui.graphics.Color
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(horizontalAlignment = Alignment.Start, modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = stringResource(R.string.tuner_tap_string),
-            style = MaterialTheme.typography.labelMedium,
-            color = AmpTextSecondary,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
+            text = stringResource(R.string.tuner_tap_string).uppercase(),
+            fontSize = 11.sp, letterSpacing = 1.5.sp, color = AmpTextSecondary, fontWeight = FontWeight.SemiBold
         )
-
         Spacer(modifier = Modifier.height(8.dp))
-
         // With a very large font six buttons no longer fit in one row: use two rows of three.
         val perRow = if (LocalDensity.current.fontScale >= 1.5f) 3 else 6
         val strings = tunerEngine.standardStrings.withIndex().toList()
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             strings.chunked(perRow).forEach { rowItems ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     rowItems.forEach { (index, str) ->
                         val isSelected = tunerState.activeStringIndex == index
                         val label = "${str.name}${str.octave}"
@@ -305,11 +296,17 @@ private fun StringSelector(
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 56.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (isSelected) inTuneColor else AmpSurface)
-                                .border(1.dp, if (isSelected) AmpGold else AmpSurfaceVariant, RoundedCornerShape(8.dp))
+                                .size(52.dp)
+                                .then(if (isSelected) Modifier.shadow(8.dp, CircleShape, ambientColor = AmpGold, spotColor = AmpGold) else Modifier)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isSelected) androidx.compose.ui.graphics.Brush.radialGradient(
+                                        listOf(androidx.compose.ui.graphics.Color(0xFFF7C96E), androidx.compose.ui.graphics.Color(0xFFC27D14))
+                                    ) else androidx.compose.ui.graphics.Brush.radialGradient(
+                                        listOf(androidx.compose.ui.graphics.Color(0xFF3A4048), androidx.compose.ui.graphics.Color(0xFF1B1F24))
+                                    )
+                                )
+                                .border(if (isSelected) 2.dp else 1.dp, if (isSelected) AmpGold else androidx.compose.ui.graphics.Color(0xFF3A4048), CircleShape)
                                 .clickable(onClickLabel = actionLabel, role = Role.Button) {
                                     // Pin the tuner to this string; tap again to
                                     // return to automatic nearest-string detection.
@@ -321,19 +318,11 @@ private fun StringSelector(
                                 }
                                 .testTag("string_$index")
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = if (isSelected) AmpMetallicDark else AmpTextPrimary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = stringResource(R.string.tuner_string_hz, str.frequency),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (isSelected) AmpMetallicDark else AmpTextSecondary
-                                )
-                            }
+                            Text(
+                                text = str.name,
+                                fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold, fontSize = 24.sp,
+                                color = if (isSelected) androidx.compose.ui.graphics.Color(0xFF1A1205) else AmpTextPrimary
+                            )
                         }
                     }
                 }

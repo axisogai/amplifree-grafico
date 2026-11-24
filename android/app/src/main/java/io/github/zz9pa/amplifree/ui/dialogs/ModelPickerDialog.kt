@@ -25,11 +25,13 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import io.github.zz9pa.amplifree.R
 import io.github.zz9pa.amplifree.ui.ModelNames
 import io.github.zz9pa.amplifree.ui.components.AmpOutlinedButton
 import io.github.zz9pa.amplifree.ui.graphic.Equivalences
+import io.github.zz9pa.amplifree.ui.graphic.ModelFamilies
 import io.github.zz9pa.amplifree.ui.theme.*
 
 /**
@@ -47,71 +49,118 @@ fun ModelPickerDialog(
     block: String? = null
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    val shown = remember(options, query, block) {
+    var category by rememberSaveable { mutableStateOf<String?>(null) }
+    val categories = remember(options, block) {
+        if (block == null) emptyList()
+        else options.mapNotNull { ModelFamilies.family(block, it) }.distinct().sorted()
+    }
+    val shown = remember(options, query, block, category) {
         options.filter { m ->
+            (category == null || block == null || ModelFamilies.family(block, m) == category) && (
             ModelNames.matches(m, query) ||
                 (block != null && query.isNotBlank() &&
-                    Equivalences.original(block, m)?.contains(query.trim(), ignoreCase = true) == true)
+                    Equivalences.original(block, m)?.contains(query.trim(), ignoreCase = true) == true))
         }
     }
     val pickAction = stringResource(R.string.picker_choose_action)
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = AmpSurface,
-            border = BorderStroke(1.dp, AmpGold),
-            modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("model_picker")
+            shape = RoundedCornerShape(0.dp),
+            color = AmpMetallicDark,
+            modifier = Modifier.fillMaxSize().testTag("model_picker")
         ) {
-            Column(Modifier.padding(16.dp)) {
-                Text(stringResource(R.string.picker_title, title.uppercase()), style = MaterialTheme.typography.titleMedium,
-                    color = AmpGold, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { heading() })
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.picker_hint),
-                    color = AmpTextSecondary, style = MaterialTheme.typography.bodySmall
-                )
-                Spacer(Modifier.height(10.dp))
+            Column(Modifier.systemBarsPadding().padding(bottom = 8.dp)) {
+                // Header: back, title.
+                Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Icon(AmpIcons.Back, contentDescription = null, tint = AmpTextPrimary)
+                        Text(stringResource(R.string.dialog_cancel), color = AmpTextPrimary, fontWeight = FontWeight.Medium)
+                    }
+                    Text(
+                        stringResource(R.string.picker_title, title.uppercase()),
+                        fontFamily = BarlowCondensed, fontWeight = FontWeight.SemiBold, fontSize = 18.sp,
+                        letterSpacing = 2.5.sp, color = AmpGold,
+                        modifier = Modifier.weight(1f).padding(end = 72.dp).semantics { heading() },
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    label = { Text(stringResource(R.string.picker_search)) },
+                    placeholder = { Text(stringResource(R.string.picker_search), color = AmpTextSecondary) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("model_search")
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = AmpGold, unfocusedBorderColor = AmpSurfaceVariant,
+                        focusedContainerColor = AmpSurface, unfocusedContainerColor = AmpSurface,
+                        focusedTextColor = AmpTextPrimary, unfocusedTextColor = AmpTextPrimary, cursorColor = AmpGold
+                    ),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("model_search")
                 )
-                Spacer(Modifier.height(8.dp))
+                if (categories.size > 1) {
+                    androidx.compose.foundation.lazy.LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 10.dp).testTag("picker_categories")
+                    ) {
+                        items(listOf<String?>(null) + categories) { c ->
+                            val sel = c == category
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (sel) AmpGold else AmpSurface,
+                                border = BorderStroke(1.dp, if (sel) AmpGold else AmpSurfaceVariant),
+                                modifier = Modifier
+                                    .clickable(role = Role.Tab) { category = c }
+                                    .semantics { selected = sel }
+                            ) {
+                                Text(
+                                    c ?: stringResource(R.string.picker_all),
+                                    fontFamily = BarlowCondensed, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
+                                    color = if (sel) androidx.compose.ui.graphics.Color(0xFF1A1205) else AmpTextPrimary,
+                                    modifier = Modifier.heightIn(min = 36.dp).wrapContentHeight(Alignment.CenterVertically)
+                                        .padding(horizontal = 14.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("${shown.size}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp, color = AmpTextSecondary)
+                    Text(stringResource(R.string.picker_hint), fontSize = 11.sp, letterSpacing = 1.sp, color = AmpTextSecondary,
+                        maxLines = 1, modifier = Modifier.weight(1f, fill = false).padding(start = 12.dp))
+                }
                 if (shown.isEmpty()) {
                     Text(stringResource(R.string.picker_no_match, query), color = AmpTextSecondary,
                         style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(vertical = 12.dp))
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
                 }
-                // Takes the space the other parts leave, so the dialog still fits in landscape.
-                LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 340.dp)) {
+                LazyColumn(
+                    Modifier.weight(1f).padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     items(shown) { m ->
                         val isCurrent = m == current
+                        val original = block?.let { Equivalences.original(it, m) }
                         Surface(
-                            color = if (isCurrent) AmpSurfaceVariant else AmpSurface,
-                            shape = RoundedCornerShape(6.dp),
-                            border = BorderStroke(1.dp, if (isCurrent) AmpGold else AmpSurfaceVariant),
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                            color = if (isCurrent) AmpSurfaceVariant.copy(alpha = 0.5f) else AmpSurface,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(if (isCurrent) 2.dp else 1.dp, if (isCurrent) AmpGold else AmpSurfaceVariant),
+                            modifier = Modifier.fillMaxWidth()
                                 .clickable(onClickLabel = pickAction, role = Role.Button) { onPick(m) }
                                 .semantics(mergeDescendants = true) { selected = isCurrent }
                         ) {
                             Row(
-                                Modifier
-                                    .heightIn(min = 48.dp)
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                                    .fillMaxWidth(),
+                                Modifier.heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp).fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                val original = block?.let { Equivalences.original(it, m) }
                                 Column(Modifier.weight(1f)) {
-                                    Text(ModelNames.name(m), color = AmpTextPrimary,
-                                        style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        ModelNames.name(m), color = AmpTextPrimary,
+                                        fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold, fontSize = 20.sp
+                                    )
                                     if (original != null) {
-                                        Text(original, color = AmpTextSecondary,
-                                            style = MaterialTheme.typography.bodySmall)
+                                        Text(original, color = AmpTextSecondary, fontSize = 13.sp, lineHeight = 17.sp)
                                     }
                                 }
                                 if (isCurrent) {
@@ -122,8 +171,6 @@ fun ModelPickerDialog(
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                AmpOutlinedButton(stringResource(R.string.dialog_cancel), onDismiss)
             }
         }
     }

@@ -153,6 +153,7 @@
     <string name="connection_connected">Connected</string>
     <string name="picker_title">CHOOSE %1$s</string>
     <string name="picker_hint">Loads the model with its own default settings. Your other blocks are untouched.</string>
+    <string name="picker_all">All</string>
     <string name="picker_search">Search</string>
     <string name="picker_no_match">Nothing matches \"%1$s\"</string>
     <string name="picker_current">Current</string>
@@ -192,4 +193,7 @@
     <string name="knob_mode_vertical">Knobs: vertical</string>
     <string name="offline_banner">No connection: showing the last tone read from the amp (view only).</string>
     <string name="offline_connect">Connect</string>
+    <string name="tuner_hint_up">Tighten the string to raise the pitch</string>
+    <string name="tuner_hint_down">Loosen the string to lower the pitch</string>
+    <string name="tuner_hint_ok">In tune</string>
 </resources>

@@ -30,6 +30,9 @@ object AmpIcons {
     /** Two music notes. */
     val Tones: ImageVector by lazy { line("M9 18V5l11-2v13", circle(6f, 18f, 3f), circle(17f, 16f, 3f)) }
 
+    /** A chevron pointing left (back). */
+    val Back: ImageVector by lazy { line("M15 6l-6 6 6 6") }
+
     /** A gauge with a needle. */
     val Tuner: ImageVector by lazy { line("M3 17a9 9 0 0118 0", "M12 17l4-6", circle(12f, 17f, 1.2f)) }
 }

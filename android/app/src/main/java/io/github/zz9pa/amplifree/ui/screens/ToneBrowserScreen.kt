@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.zz9pa.amplifree.R
 import io.github.zz9pa.amplifree.ui.FriendlyStatus
 import io.github.zz9pa.amplifree.ui.LinkStatus
@@ -205,10 +206,10 @@ fun ToneBrowserScreen(
                 val isActive = activeTone == name
                 val loadAction = stringResource(R.string.tones_load_action)
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = if (isActive) AmpSurfaceVariant else AmpSurface,
+                    shape = RoundedCornerShape(16.dp),
+                    color = androidx.compose.ui.graphics.Color.Transparent,
                     border = androidx.compose.foundation.BorderStroke(
-                        1.dp, if (isActive) AmpGold else AmpSurfaceVariant
+                        if (isActive) 2.dp else 1.dp, if (isActive) AmpGold else AmpSurfaceVariant
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -220,18 +221,39 @@ fun ToneBrowserScreen(
                 ) {
                     Row(
                         modifier = Modifier
-                            .heightIn(min = 56.dp)
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(AmpCard, AmpSurface)))
+                            .heightIn(min = 72.dp)
+                            .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp)
                             .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        // Slot number in a round badge, amber for the tone that is loaded.
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .background(
+                                    if (isActive) androidx.compose.ui.graphics.Brush.radialGradient(
+                                        listOf(androidx.compose.ui.graphics.Color(0xFFF7C96E), androidx.compose.ui.graphics.Color(0xFFC27D14))
+                                    ) else androidx.compose.ui.graphics.Brush.radialGradient(
+                                        listOf(androidx.compose.ui.graphics.Color(0xFF242A32), androidx.compose.ui.graphics.Color(0xFF242A32))
+                                    ),
+                                    androidx.compose.foundation.shape.CircleShape
+                                )
+                        ) {
+                            Text(
+                                "$index", fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold, fontSize = 20.sp,
+                                color = if (isActive) androidx.compose.ui.graphics.Color(0xFF1A1205) else AmpTextPrimary
+                            )
+                        }
                         Column(Modifier.weight(1f)) {
                             Text(
                                 name,
-                                style = MaterialTheme.typography.titleSmall,
+                                fontFamily = BarlowCondensed,
+                                fontSize = 20.sp,
                                 color = if (isReady) AmpTextPrimary else AmpTextSecondary,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 stringResource(R.string.tones_slot, index),
