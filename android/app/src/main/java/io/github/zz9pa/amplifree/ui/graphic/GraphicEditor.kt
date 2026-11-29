@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -368,10 +369,15 @@ private fun BlockPanel(
     val floats = block.params.filter { it.isFloat }
     val bools = block.params.filter { it.isBool }
     val hasChoices = block.params.any { it.isInt }
+    val pedalShape = ArtKinds.forBlock(block.symbol, block.flow).let { it == "PEDAL" || it == "WAH" }
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = if (block.symbol == "Amp") Color(0xFF0B0C0E) else style.plate.c(),
-        border = BorderStroke(2.dp, if (block.symbol == "Amp") Color(0xFF23272D) else style.plateEdge.c()),
+        color = when {
+            pedalShape -> Color.Transparent
+            block.symbol == "Amp" -> Color(0xFF0B0C0E)
+            else -> style.plate.c()
+        },
+        border = if (pedalShape) null else BorderStroke(2.dp, if (block.symbol == "Amp") Color(0xFF23272D) else style.plateEdge.c()),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("block_panel_${block.symbol}")
     ) {
         var on by rememberSaveable(block.symbol, revision) { mutableStateOf(enable?.record?.asBool ?: true) }
@@ -393,8 +399,17 @@ private fun BlockPanel(
                 drawLine(Color(0xFF26262C), Offset(x - rad * 0.6f, y - rad * 0.15f), Offset(x + rad * 0.6f, y + rad * 0.15f), strokeWidth = 1.4f, cap = StrokeCap.Round)
             }
         }
+        // A painted metal body: fine speckle and a soft gloss on the upper half.
+        val speckle = Modifier.drawBehind {
+            val rnd = java.util.Random(7)
+            repeat(420) {
+                val c = if (it % 3 == 0) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.11f)
+                drawCircle(c, 0.8f, Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * size.height))
+            }
+            drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent), endY = size.height * 0.45f))
+        }
         val body: @Composable ColumnScope.() -> Unit = {
-            ArtKinds.forBlock(block.symbol, block.flow)?.let { kind ->
+            ArtKinds.forBlock(block.symbol, block.flow)?.takeIf { !isPedal }?.let { kind ->
                 GearArt(kind, style, Modifier.align(Alignment.CenterHorizontally).height(84.dp).testTag("panel_art"), led = if (enable != null) on else null)
                 Spacer(Modifier.height(8.dp))
             }
@@ -542,22 +557,37 @@ private fun BlockPanel(
                         .clickable(role = Role.Button, onClick = onOpenList).testTag("open_list")
                 )
             }
-            // A pedal has a big chrome footswitch that turns it on and off.
+            // A pedal: a lamp, and a ridged rubber footswitch plate that turns it on and off.
             if (isPedal && enable != null) {
                 Spacer(Modifier.height(12.dp))
                 val enableDescription = stringResource(R.string.graphic_enable_description, BlockInfo.caption(block.symbol))
                 Box(
                     Modifier
                         .align(Alignment.CenterHorizontally)
-                        .size(72.dp)
-                        .shadow(6.dp, CircleShape)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                listOf(Color(0xFFF1F3F5), Color(0xFF9AA0A8), Color(0xFF4A4F57)),
-                                center = Offset(60f, 50f), radius = 260f
-                            )
-                        )
+                        .size(10.dp)
+                        .then(if (on) Modifier.shadow(8.dp, CircleShape, ambientColor = Color(0xFFFF4A2A), spotColor = Color(0xFFFF4A2A)) else Modifier)
+                        .background(if (on) Color(0xFFFF4A2A) else Color(0xFF3A1A18), CircleShape)
+                        .border(1.dp, Color.Black.copy(alpha = 0.6f), CircleShape)
+                )
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .fillMaxWidth(0.8f)
+                        .height(84.dp)
+                        .shadow(4.dp, RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF18181B))
+                        .drawBehind {
+                            var y = 0f
+                            while (y < size.height) {
+                                drawRect(Color(0xFF2E2E33), Offset(0f, y), Size(size.width, 2.dp.toPx()))
+                                drawRect(Color.Black.copy(alpha = 0.6f), Offset(0f, y + 2.dp.toPx()), Size(size.width, 1.dp.toPx()))
+                                y += 5.dp.toPx()
+                            }
+                            drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.Transparent), endY = size.height * 0.4f))
+                        }
+                        .border(1.dp, Color.Black.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
                         .clickable(enabled = isConnected, role = Role.Switch) {
                             on = !on; enable.record.setBool(on); onSetEnable(enable, on)
                         }
@@ -571,6 +601,7 @@ private fun BlockPanel(
             .clip(faceShape)
             .background(Brush.verticalGradient(listOf(lerp(plate, Color.White, 0.12f), plate, lerp(plate, Color.Black, 0.25f))))
             .then(if (isAmp) Modifier else screws)
+            .then(if (isPedal) speckle else Modifier)
             .padding(14.dp)
         if (isAmp) {
             // A black cloth-covered cabinet around the coloured faceplate.
@@ -588,6 +619,27 @@ private fun BlockPanel(
                     }
                     .padding(10.dp)
             ) { Column(face, content = body) }
+        } else if (isPedal) {
+            // Portrait stompbox, centred, with the two jacks sticking out of its top edge.
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    Modifier
+                        .widthIn(max = 340.dp)
+                        .fillMaxWidth()
+                        .drawBehind {
+                            val jw = 22.dp.toPx(); val jh = 12.dp.toPx()
+                            for (fx in listOf(0.22f, 0.78f)) {
+                                val x = size.width * fx - jw / 2
+                                drawRoundRect(
+                                    Brush.horizontalGradient(listOf(Color(0xFF8A8F98), Color(0xFFF4F6F8), Color(0xFF6C7078)), startX = x, endX = x + jw),
+                                    Offset(x, 0f), Size(jw, jh + 4.dp.toPx()), CornerRadius(3.dp.toPx())
+                                )
+                                drawRoundRect(Color(0xFF2A2A2E), Offset(x + 5.dp.toPx(), 0f), Size(jw - 10.dp.toPx(), 5.dp.toPx()), CornerRadius(2.dp.toPx()))
+                            }
+                        }
+                        .padding(top = 12.dp)
+                ) { Column(face, content = body) }
+            }
         } else {
             Column(face, content = body)
         }
