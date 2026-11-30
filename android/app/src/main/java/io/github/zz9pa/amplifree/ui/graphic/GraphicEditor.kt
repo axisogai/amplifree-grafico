@@ -413,7 +413,7 @@ private fun BlockPanel(
                 GearArt(kind, style, Modifier.align(Alignment.CenterHorizontally).height(84.dp).testTag("panel_art"), led = if (enable != null) on else null)
                 Spacer(Modifier.height(8.dp))
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (!isPedal) Row(verticalAlignment = Alignment.CenterVertically) {
                 val title = block.flow?.let { ModelNames.name(it) } ?: BlockInfo.caption(block.symbol)
                 Text(
                     if (canPickModel) "$title  ▾" else title,
@@ -468,7 +468,7 @@ private fun BlockPanel(
                     }
                 }
             }
-            Equivalences.original(block.symbol, block.flow)?.let { original ->
+            Equivalences.original(block.symbol, block.flow)?.takeIf { !isPedal }?.let { original ->
                 Text(
                     stringResource(R.string.graphic_based_on, original),
                     color = style.label.c().copy(alpha = 0.8f), fontSize = 13.sp,
@@ -488,7 +488,11 @@ private fun BlockPanel(
                 Text(stringResource(R.string.graphic_no_knobs), color = style.label.c().copy(alpha = 0.7f), fontSize = 13.sp)
             }
             // Phones: 4 knobs per row; a tablet or a wide window has room for 6.
-            val perRow = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 6 else 4
+            val perRow = if (isPedal) when {
+                floats.size <= 3 -> floats.size.coerceAtLeast(1)
+                floats.size == 4 -> 2
+                else -> 3
+            } else if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 6 else 4
             floats.chunked(perRow).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     row.forEach { p ->
@@ -521,7 +525,7 @@ private fun BlockPanel(
                         }
                     }
                     // Keep the last row's knobs the same width as the others.
-                    repeat(4 - row.size) { Spacer(Modifier.width(76.dp)) }
+                    repeat(perRow - row.size) { Spacer(Modifier.width(76.dp)) }
                 }
                 Spacer(Modifier.height(6.dp))
             }
@@ -549,6 +553,15 @@ private fun BlockPanel(
                     }
                 }
             }
+            if (isPedal) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    EffectTypes.label(block.symbol, block.flow),
+                    color = style.label.c(), fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp,
+                    fontFamily = io.github.zz9pa.amplifree.ui.theme.BarlowCondensed, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().testTag("pedal_type")
+                )
+            }
             if (hasChoices) {
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -573,8 +586,8 @@ private fun BlockPanel(
                 Box(
                     Modifier
                         .align(Alignment.CenterHorizontally)
-                        .fillMaxWidth(0.8f)
-                        .height(84.dp)
+                        .fillMaxWidth(0.86f)
+                        .height(120.dp)
                         .shadow(4.dp, RoundedCornerShape(10.dp))
                         .clip(RoundedCornerShape(10.dp))
                         .background(Color(0xFF18181B))
@@ -621,10 +634,23 @@ private fun BlockPanel(
             ) { Column(face, content = body) }
         } else if (isPedal) {
             // Portrait stompbox, centred, with the two jacks sticking out of its top edge.
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            // The model is not written on the pedal: its name sits above it, still tappable to change it.
+            val title = block.flow?.let { ModelNames.name(it) } ?: BlockInfo.caption(block.symbol)
+            Text(
+                if (canPickModel) "$title  ▾" else title,
+                color = Color(0xFFE9ECEF), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth().heightIn(min = MinTouchTarget)
+                    .wrapContentHeight(Alignment.CenterVertically)
+                    .then(if (canPickModel) Modifier.clickable(role = Role.Button, onClick = onPickModel) else Modifier)
+                    .testTag("panel_model")
+            )
+
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 Column(
                     Modifier
-                        .widthIn(max = 340.dp)
+                        .widthIn(max = 300.dp)
                         .fillMaxWidth()
                         .drawBehind {
                             val jw = 22.dp.toPx(); val jh = 12.dp.toPx()
@@ -638,7 +664,10 @@ private fun BlockPanel(
                             }
                         }
                         .padding(top = 12.dp)
-                ) { Column(face, content = body) }
+                ) {
+                    Column(face, content = body)
+                }
+            }
             }
         } else {
             Column(face, content = body)
