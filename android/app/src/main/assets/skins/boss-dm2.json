@@ -4,21 +4,21 @@
    "cx": 0.3717,
    "cy": 0.2183,
    "r": 0.0781,
-   "baked": 0,
+   "baked": 0.0,
    "match": "time|rate|repeat|delay"
   },
   {
    "cx": 0.4989,
    "cy": 0.2975,
    "r": 0.058,
-   "baked": 0,
+   "baked": 0.0,
    "match": "mix|level|echo|volume"
   },
   {
    "cx": 0.6283,
    "cy": 0.2183,
    "r": 0.0781,
-   "baked": 0,
+   "baked": 0.0,
    "match": "feedback|intensity|regen|repeats"
   }
  ],
@@ -28,9 +28,14 @@
   "w": 0.4688,
   "h": 0.2233
  },
- "led": {
-  "cx": 0.5011,
-  "cy": 0.1717,
-  "r": 0.0179
- }
+ "leds": [
+  {
+   "cx": 0.5011,
+   "cy": 0.1717,
+   "r": 0.0179,
+   "color": "#FF3030",
+   "follows": true,
+   "draw": false
+  }
+ ]
 }

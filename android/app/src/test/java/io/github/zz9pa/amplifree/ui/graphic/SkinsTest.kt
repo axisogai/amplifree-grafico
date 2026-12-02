@@ -7,6 +7,8 @@ class SkinsTest {
     @Test fun slugOfOriginals() {
         assertEquals("boss-dm2", Skins.slug("Boss - DM2"))
         assertEquals("line-6-original-podxt-vetta-wah", Skins.slug("Line 6 - original PODxt / Vetta wah"))
+        assertEquals("a-da-studio-quiet-flanger", Skins.slug("A/DA - \"studio quiet\" Flanger"))
+        assertEquals("boss-cs-1-compression-sustainer-treble-switch-on", Skins.slug("Boss - CS-1 Compression Sustainer, treble switch on"))
     }
 
     @Test fun assignByNameThenInOrder() {

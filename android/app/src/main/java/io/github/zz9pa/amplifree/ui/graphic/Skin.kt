@@ -6,9 +6,13 @@ class SkinKnob(val cx: Float, val cy: Float, val r: Float, val bakedDeg: Float, 
 /** A rectangle as fractions of the image. */
 class SkinRect(val x: Float, val y: Float, val w: Float, val h: Float)
 
-class SkinLed(val cx: Float, val cy: Float, val r: Float)
+/**
+ * A lamp in the picture, as fractions of the image. [follows]: lit only while the effect is on (otherwise always lit,
+ * like a power lamp). [draw]: the picture has no lamp here, so one is drawn (with its own bezel).
+ */
+class SkinLed(val cx: Float, val cy: Float, val r: Float, val color: Int, val follows: Boolean, val draw: Boolean)
 
-class SkinSpec(val knobs: List<SkinKnob>, val toggle: SkinRect?, val led: SkinLed?)
+class SkinSpec(val knobs: List<SkinKnob>, val toggle: SkinRect?, val leds: List<SkinLed>)
 
 /** Pure helpers for pedal skins (artwork supplied by the user, kept in assets/skins). */
 object Skins {

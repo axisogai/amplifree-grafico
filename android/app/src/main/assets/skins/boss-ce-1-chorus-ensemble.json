@@ -3,29 +3,29 @@
   {
    "cx": 0.1933,
    "cy": 0.2712,
-   "r": 0.09,
-   "baked": 66,
-   "match": "level|mix|volume"
+   "r": 0.0933,
+   "baked": 66.0,
+   "match": "level|volume|mix"
   },
   {
    "cx": 0.4017,
    "cy": 0.2712,
-   "r": 0.09,
-   "baked": 139,
-   "match": "intensity|chorus|depth"
+   "r": 0.0933,
+   "baked": 139.0,
+   "match": "intensity|chorus"
   },
   {
    "cx": 0.6083,
    "cy": 0.2712,
-   "r": 0.09,
-   "baked": 63,
+   "r": 0.0933,
+   "baked": 63.0,
    "match": "depth"
   },
   {
    "cx": 0.8133,
    "cy": 0.2712,
-   "r": 0.09,
-   "baked": 141,
+   "r": 0.0933,
+   "baked": 141.0,
    "match": "rate|speed"
   }
  ],
@@ -35,9 +35,14 @@
   "w": 0.1375,
   "h": 0.1786
  },
- "led": {
-  "cx": 0.1933,
-  "cy": 0.673,
-  "r": 0.015
- }
+ "leds": [
+  {
+   "cx": 0.1933,
+   "cy": 0.673,
+   "r": 0.0142,
+   "color": "#FF3030",
+   "follows": true,
+   "draw": false
+  }
+ ]
 }
