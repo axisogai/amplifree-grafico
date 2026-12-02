@@ -1,0 +1,24 @@
+{
+ "knobs": [
+  {
+   "cx": 0.2686,
+   "cy": 0.207,
+   "r": 0.0742,
+   "baked": -133,
+   "match": "level|volume|out"
+  },
+  {
+   "cx": 0.7637,
+   "cy": 0.2002,
+   "r": 0.0742,
+   "baked": -105,
+   "match": "fuzz|drive|sustain|gain|dist"
+  }
+ ],
+ "toggle": {
+  "x": 0.332,
+  "y": 0.5469,
+  "w": 0.3516,
+  "h": 0.2148
+ }
+}

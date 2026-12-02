@@ -370,6 +370,15 @@ private fun BlockPanel(
     val bools = block.params.filter { it.isBool }
     val hasChoices = block.params.any { it.isInt }
     val pedalShape = ArtKinds.forBlock(block.symbol, block.flow).let { it == "PEDAL" || it == "WAH" }
+    val original = Equivalences.original(block.symbol, block.flow)
+    val pshape = PedalShapes.forOriginal(original)
+    if (pedalShape && original != null) {
+        val skin = rememberSkin(original)
+        if (skin != null) {
+            SkinnedPedal(skin, block, enable, revision, isConnected, paramInfo, style, original, canPickModel, onPickModel, onSetFloat, onSetEnable)
+            return
+        }
+    }
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = when {
@@ -583,11 +592,31 @@ private fun BlockPanel(
                         .border(1.dp, Color.Black.copy(alpha = 0.6f), CircleShape)
                 )
                 Spacer(Modifier.height(8.dp))
+                if (pshape.footswitch == Footswitch.ROUND_BUTTON) {
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .size(pshape.plateHeightDp.dp)
+                            .shadow(6.dp, CircleShape)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(Color(0xFFF1F3F5), Color(0xFF9AA0A8), Color(0xFF4A4F57)),
+                                    center = Offset(60f, 50f), radius = 260f
+                                )
+                            )
+                            .clickable(enabled = isConnected, role = Role.Switch) {
+                                on = !on; enable.record.setBool(on); onSetEnable(enable, on)
+                            }
+                            .semantics { contentDescription = enableDescription; stateDescription = if (on) "on" else "off" }
+                            .testTag("footswitch")
+                    )
+                } else {
                 Box(
                     Modifier
                         .align(Alignment.CenterHorizontally)
                         .fillMaxWidth(0.86f)
-                        .height(120.dp)
+                        .height(pshape.plateHeightDp.dp)
                         .shadow(4.dp, RoundedCornerShape(10.dp))
                         .clip(RoundedCornerShape(10.dp))
                         .background(Color(0xFF18181B))
@@ -607,13 +636,14 @@ private fun BlockPanel(
                         .semantics { contentDescription = enableDescription; stateDescription = if (on) "on" else "off" }
                         .testTag("footswitch")
                 )
+                }
             }
         }
-        val faceShape = RoundedCornerShape(if (isAmp) 8.dp else 14.dp)
+        val faceShape = RoundedCornerShape(if (isAmp) 8.dp else if (isPedal) pshape.cornerDp.dp else 14.dp)
         val face = Modifier
             .clip(faceShape)
             .background(Brush.verticalGradient(listOf(lerp(plate, Color.White, 0.12f), plate, lerp(plate, Color.Black, 0.25f))))
-            .then(if (isAmp) Modifier else screws)
+            .then(if (isAmp || (isPedal && pshape.cornerDp > 16)) Modifier else screws)
             .then(if (isPedal) speckle else Modifier)
             .padding(14.dp)
         if (isAmp) {
@@ -641,16 +671,31 @@ private fun BlockPanel(
                 if (canPickModel) "$title  ▾" else title,
                 color = Color(0xFFE9ECEF), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth().heightIn(min = MinTouchTarget)
+                modifier = Modifier.widthIn(max = pshape.maxWidthDp.dp).fillMaxWidth().heightIn(min = MinTouchTarget)
                     .wrapContentHeight(Alignment.CenterVertically)
                     .then(if (canPickModel) Modifier.clickable(role = Role.Button, onClick = onPickModel) else Modifier)
                     .testTag("panel_model")
             )
-
+            // The real equipment it is modelled on is a caption outside the pedal.
+            if (original != null) {
+                val uriHandler = LocalUriHandler.current
+                Text(
+                    stringResource(R.string.graphic_based_on, original),
+                    color = Color(0xFF9AA3AD), fontSize = 12.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.widthIn(max = pshape.maxWidthDp.dp).fillMaxWidth().testTag("panel_original")
+                )
+                Text(
+                    stringResource(R.string.graphic_view_photo), color = Color(0xFFF2A93B), fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                    modifier = Modifier.heightIn(min = MinTouchTarget).wrapContentHeight(Alignment.CenterVertically)
+                        .clickable(role = Role.Button) { uriHandler.openUri(Equivalences.imageSearchUrl(original)) }
+                        .testTag("view_photo")
+                )
+            }
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 Column(
                     Modifier
-                        .widthIn(max = 300.dp)
+                        .widthIn(max = pshape.maxWidthDp.dp)
                         .fillMaxWidth()
                         .drawBehind {
                             val jw = 22.dp.toPx(); val jh = 12.dp.toPx()
