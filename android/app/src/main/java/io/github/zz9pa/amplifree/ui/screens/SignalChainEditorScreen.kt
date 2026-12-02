@@ -3,6 +3,7 @@ package io.github.zz9pa.amplifree.ui.screens
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -546,8 +547,10 @@ private fun EditorHeader(
                 Text(
                     text = name.ifBlank { stringResource(R.string.editor_live_tone) },
                     style = MaterialTheme.typography.headlineSmall,
-                    color = AmpGold,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontFamily = BarlowCondensed,
+                    fontSize = 24.sp,
+                    color = AmpTextPrimary,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).semantics { heading() }.testTag("tone_title")
@@ -563,15 +566,21 @@ private fun EditorHeader(
             }
             if (dirty) {
                 val modified = stringResource(R.string.editor_modified_description)
-                Text(
-                    stringResource(R.string.editor_modified),
-                    color = AmpOrangeGlow,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
-                        .semantics { contentDescription = modified }
+                        .semantics(mergeDescendants = true) { contentDescription = modified }
                         .testTag("modified_chip")
-                )
+                ) {
+                    Box(Modifier.size(8.dp).background(AmpGold, CircleShape))
+                    Text(
+                        stringResource(R.string.editor_modified),
+                        color = AmpGold,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
             StatusLine(link, status, onConnect)
         }

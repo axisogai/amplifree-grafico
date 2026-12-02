@@ -49,7 +49,7 @@ fun SplashIntro(onDone: () -> Unit) {
     }
     val gold = Color(0xFFF2A93B)
     Box(
-        Modifier.fillMaxSize().alpha(fade.value).background(Color(0xFF18181C))
+        Modifier.fillMaxSize().alpha(fade.value).background(Color(0xFF0E1013))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDone() }
             .testTag("splash_intro"),
         contentAlignment = Alignment.Center
