@@ -29,3 +29,8 @@ Line 6 or from those owners.
 
 The Android app builds on AndroidX, Jetpack Compose, Kotlin and kotlinx.coroutines, Room,
 and other libraries, each under its own licence (predominantly Apache License 2.0).
+
+## Fonts
+
+Barlow and Barlow Condensed (res/font) are by The Barlow Project Authors and are licensed under the SIL Open Font
+License 1.1 (https://openfontlicense.org). They are used unmodified.

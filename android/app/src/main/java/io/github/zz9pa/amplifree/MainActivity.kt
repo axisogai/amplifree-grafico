@@ -423,15 +423,15 @@ class MainActivity : ComponentActivity() {
 private data class NavItem(val labelRes: Int, val icon: ImageVector, val index: Int)
 
 private val NAV_ITEMS = listOf(
-    NavItem(R.string.tab_editor, Icons.Default.Equalizer, AmplifreeUiState.TAB_EDITOR),
-    NavItem(R.string.tab_tones, Icons.Default.LibraryMusic, AmplifreeUiState.TAB_TONES),
-    NavItem(R.string.tab_tuner, Icons.Default.Tune, AmplifreeUiState.TAB_TUNER)
+    NavItem(R.string.tab_editor, io.github.zz9pa.amplifree.ui.theme.AmpIcons.Editor, AmplifreeUiState.TAB_EDITOR),
+    NavItem(R.string.tab_tones, io.github.zz9pa.amplifree.ui.theme.AmpIcons.Tones, AmplifreeUiState.TAB_TONES),
+    NavItem(R.string.tab_tuner, io.github.zz9pa.amplifree.ui.theme.AmpIcons.Tuner, AmplifreeUiState.TAB_TUNER)
 )
 
 @Composable
 internal fun BottomNavigation(selectedTab: Int, onSelectTab: (Int) -> Unit) {
     NavigationBar(
-        containerColor = AmpSurface,
+        containerColor = androidx.compose.ui.graphics.Color(0xFF0B0C0F),
         contentColor = AmpGold,
         windowInsets = WindowInsets.navigationBars,
         modifier = Modifier.drawBehind {
@@ -459,7 +459,7 @@ internal fun BottomNavigation(selectedTab: Int, onSelectTab: (Int) -> Unit) {
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                         fontSize = 12.sp)
                 },
-                colors = NavigationBarItemDefaults.colors(indicatorColor = AmpSurfaceVariant),
+                colors = NavigationBarItemDefaults.colors(indicatorColor = androidx.compose.ui.graphics.Color.Transparent),
                 modifier = Modifier.testTag("nav_tab_${item.index}")
             )
         }
@@ -469,7 +469,7 @@ internal fun BottomNavigation(selectedTab: Int, onSelectTab: (Int) -> Unit) {
 /** The same three tabs as [BottomNavigation], as a rail down the left edge for wide windows. */
 @Composable
 internal fun SideNavigation(selectedTab: Int, onSelectTab: (Int) -> Unit) {
-    NavigationRail(containerColor = AmpSurface, contentColor = AmpGold) {
+    NavigationRail(containerColor = androidx.compose.ui.graphics.Color(0xFF0B0C0F), contentColor = AmpGold) {
         Spacer(Modifier.weight(1f))
         NAV_ITEMS.forEach { item ->
             val selected = selectedTab == item.index
@@ -484,7 +484,7 @@ internal fun SideNavigation(selectedTab: Int, onSelectTab: (Int) -> Unit) {
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                         fontSize = 12.sp)
                 },
-                colors = NavigationRailItemDefaults.colors(indicatorColor = AmpSurfaceVariant),
+                colors = NavigationRailItemDefaults.colors(indicatorColor = androidx.compose.ui.graphics.Color.Transparent),
                 modifier = Modifier.testTag("nav_tab_${item.index}")
             )
         }

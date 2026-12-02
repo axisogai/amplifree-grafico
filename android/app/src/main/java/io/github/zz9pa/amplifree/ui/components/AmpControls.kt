@@ -64,7 +64,7 @@ fun AmpOutlinedButton(
     enabled: Boolean = true
 ) {
     val shape = RoundedCornerShape(12.dp)
-    val face = if (enabled) listOf(Color(0xFF3F4147), Color(0xFF26282C)) else listOf(Color(0xFF2A2C30), Color(0xFF232528))
+    val face = if (enabled) listOf(Color(0xFF242A32), Color(0xFF15181D)) else listOf(Color(0xFF2A2C30), Color(0xFF232528))
     val edge = if (enabled) listOf(AmpGold, AmpGold.copy(alpha = 0.45f)) else listOf(AmpSurfaceVariant, AmpSurfaceVariant)
     Box(
         modifier = modifier

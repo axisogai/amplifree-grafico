@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
@@ -19,13 +21,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -250,31 +255,43 @@ private fun ChainStrip(tiles: List<Tile>, selected: String?, onSelect: (String) 
                 t.model?.let { append(", ").append(ModelNames.name(it)) }
                 if (t.on != null) append(if (t.on) ", on" else ", off")
             }
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = t.style.plate.c().copy(alpha = if (off) 0.5f else 1f),
-                border = BorderStroke(if (sel) 2.dp else 1.dp, if (sel) Color(0xFFF2A93B) else t.style.plateEdge.c()),
+            Box(
                 modifier = Modifier
-                    .size(width = 84.dp, height = 72.dp)
+                    .size(width = 80.dp, height = 112.dp)
+                    .graphicsLayer { alpha = if (off) 0.62f else 1f }
+                    .shadow(if (sel) 10.dp else 0.dp, RoundedCornerShape(12.dp), ambientColor = Color(0xFFF2A93B), spotColor = Color(0xFFF2A93B))
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF242A32), Color(0xFF15181D))))
+                    .border(if (sel) 2.dp else 1.dp, if (sel) Color(0xFFF2A93B) else Color(0xFF2B3037), RoundedCornerShape(12.dp))
                     .clickable(role = Role.Tab) { onSelect(t.symbol) }
                     .semantics { contentDescription = desc }
                     .testTag("tile_${t.symbol}")
             ) {
-                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(t.caption, color = t.style.label.c(), fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f))
-                        if (t.on != null) Box(
-                            Modifier.size(8.dp).background(
-                                if (t.on) Color(0xFF48D880) else Color(0xFF555B63), RoundedCornerShape(4.dp)
-                            )
-                        )
-                    }
+                // A band in the colour of the equipment, then the slot name, the model, and a lamp.
+                Box(Modifier.fillMaxWidth().height(8.dp).background(t.style.plate.c()))
+                Column(
+                    Modifier.fillMaxSize().padding(top = 18.dp, start = 4.dp, end = 4.dp, bottom = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        t.caption, color = Color(0xFFE9ECEF), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                        fontFamily = io.github.zz9pa.amplifree.ui.theme.BarlowCondensed, maxLines = 1
+                    )
                     Text(
                         t.model?.let { ModelNames.name(it) } ?: "",
-                        color = t.style.label.c().copy(alpha = 0.8f), fontSize = 10.sp, maxLines = 2,
-                        overflow = TextOverflow.Ellipsis, lineHeight = 12.sp
+                        color = Color(0xFF9AA3AD), fontSize = 11.sp, maxLines = 2, textAlign = TextAlign.Center,
+                        overflow = TextOverflow.Ellipsis, lineHeight = 13.sp, modifier = Modifier.padding(top = 4.dp)
                     )
+                    Spacer(Modifier.weight(1f))
+                    if (t.on != null) {
+                        Box(
+                            Modifier
+                                .size(14.dp)
+                                .then(if (t.on) Modifier.shadow(6.dp, CircleShape, ambientColor = Color(0xFF3DDC84), spotColor = Color(0xFF3DDC84)) else Modifier)
+                                .background(if (t.on) Color(0xFF3DDC84) else Color(0xFF3A3F46), CircleShape)
+                                .border(1.dp, Color(0xFF0A0B0D), CircleShape)
+                        )
+                    }
                 }
             }
         }
@@ -352,39 +369,60 @@ private fun BlockPanel(
     val floats = block.params.filter { it.isFloat }
     val bools = block.params.filter { it.isBool }
     val hasChoices = block.params.any { it.isInt }
+    val pedalShape = ArtKinds.forBlock(block.symbol, block.flow).let { it == "PEDAL" || it == "WAH" }
+    val original = Equivalences.original(block.symbol, block.flow)
+    val pshape = PedalShapes.forOriginal(original)
+    if (pedalShape && original != null) {
+        val skin = rememberSkin(original)
+        if (skin != null) {
+            SkinnedPedal(skin, block, enable, revision, isConnected, paramInfo, style, original, canPickModel, onPickModel, onSetFloat, onSetEnable)
+            return
+        }
+    }
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = style.plate.c(),
-        border = BorderStroke(2.dp, style.plateEdge.c()),
+        color = when {
+            pedalShape -> Color.Transparent
+            block.symbol == "Amp" -> Color(0xFF0B0C0E)
+            else -> style.plate.c()
+        },
+        border = if (pedalShape) null else BorderStroke(2.dp, if (block.symbol == "Amp") Color(0xFF23272D) else style.plateEdge.c()),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("block_panel_${block.symbol}")
     ) {
         var on by rememberSaveable(block.symbol, revision) { mutableStateOf(enable?.record?.asBool ?: true) }
         val plate = style.plate.c()
         val screwFace = Color(0xFFB8B8C0)
-        Column(
-            Modifier
-                .clip(RoundedCornerShape(14.dp))
-                .background(Brush.verticalGradient(listOf(lerp(plate, Color.White, 0.1f), plate, lerp(plate, Color.Black, 0.22f))))
-                .drawBehind {
-                    // Four screws in the corners.
-                    val inset = 11.dp.toPx()
-                    val rad = 3.5.dp.toPx()
-                    for (x in listOf(inset, size.width - inset)) for (y in listOf(inset, size.height - inset)) {
-                        drawCircle(Color.Black.copy(alpha = 0.4f), rad, Offset(x, y + 1.5f))
-                        drawCircle(
-                            Brush.radialGradient(listOf(Color.White, screwFace, Color(0xFF5C5C66)), center = Offset(x - rad * 0.3f, y - rad * 0.3f), radius = rad * 1.4f),
-                            rad, Offset(x, y)
-                        )
-                        drawLine(Color(0xFF26262C), Offset(x - rad * 0.6f, y - rad * 0.15f), Offset(x + rad * 0.6f, y + rad * 0.15f), strokeWidth = 1.4f, cap = StrokeCap.Round)
-                    }
-                }
-                .padding(14.dp)
-        ) {
-            ArtKinds.forBlock(block.symbol, block.flow)?.let { kind ->
+        val isAmp = block.symbol == "Amp"
+        val artKind = ArtKinds.forBlock(block.symbol, block.flow)
+        val isPedal = artKind == "PEDAL" || artKind == "WAH"
+        // Four screws in the corners of a pedal or rack body (an amp shows its screws on the cloth frame instead).
+        val screws = Modifier.drawBehind {
+            val inset = 11.dp.toPx()
+            val rad = 3.5.dp.toPx()
+            for (x in listOf(inset, size.width - inset)) for (y in listOf(inset, size.height - inset)) {
+                drawCircle(Color.Black.copy(alpha = 0.4f), rad, Offset(x, y + 1.5f))
+                drawCircle(
+                    Brush.radialGradient(listOf(Color.White, screwFace, Color(0xFF5C5C66)), center = Offset(x - rad * 0.3f, y - rad * 0.3f), radius = rad * 1.4f),
+                    rad, Offset(x, y)
+                )
+                drawLine(Color(0xFF26262C), Offset(x - rad * 0.6f, y - rad * 0.15f), Offset(x + rad * 0.6f, y + rad * 0.15f), strokeWidth = 1.4f, cap = StrokeCap.Round)
+            }
+        }
+        // A painted metal body: fine speckle and a soft gloss on the upper half.
+        val speckle = Modifier.drawBehind {
+            val rnd = java.util.Random(7)
+            repeat(420) {
+                val c = if (it % 3 == 0) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.11f)
+                drawCircle(c, 0.8f, Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * size.height))
+            }
+            drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent), endY = size.height * 0.45f))
+        }
+        val body: @Composable ColumnScope.() -> Unit = {
+            ArtKinds.forBlock(block.symbol, block.flow)?.takeIf { !isPedal }?.let { kind ->
                 GearArt(kind, style, Modifier.align(Alignment.CenterHorizontally).height(84.dp).testTag("panel_art"), led = if (enable != null) on else null)
                 Spacer(Modifier.height(8.dp))
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (!isPedal) Row(verticalAlignment = Alignment.CenterVertically) {
                 val title = block.flow?.let { ModelNames.name(it) } ?: BlockInfo.caption(block.symbol)
                 Text(
                     if (canPickModel) "$title  ▾" else title,
@@ -397,7 +435,7 @@ private fun BlockPanel(
                         .then(if (canPickModel) Modifier.clickable(role = Role.Button, onClick = onPickModel) else Modifier)
                         .testTag("panel_model")
                 )
-                if (enable != null) {
+                if (enable != null && !isPedal) {
                     val enableDescription = stringResource(R.string.graphic_enable_description, BlockInfo.caption(block.symbol))
                     Switch(
                         checked = on,
@@ -409,7 +447,37 @@ private fun BlockPanel(
                     )
                 }
             }
-            Equivalences.original(block.symbol, block.flow)?.let { original ->
+            if (block.symbol == "StudioCab" || block.symbol == "LiveCab") {
+                // Which microphone the cabinet is recorded with (read-only: change it with the model picker).
+                val mics = listOf("57OnAxis" to "SM57 on", "57OffAxis" to "SM57 off", "421" to "MD421", "U67" to "U67")
+                val current = if (block.symbol == "StudioCab") mics.firstOrNull { block.flow?.endsWith(it.first) == true }?.first else null
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (block.symbol == "StudioCab") {
+                        for ((id, label) in mics) {
+                            val sel = id == current
+                            Text(
+                                label, fontFamily = io.github.zz9pa.amplifree.ui.theme.BarlowCondensed, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                                color = if (sel) Color(0xFF1A1205) else style.label.c(),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (sel) style.pointer.c() else Color.Black.copy(alpha = 0.25f))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    } else {
+                        Text(
+                            "LIVE 2x12", fontFamily = io.github.zz9pa.amplifree.ui.theme.BarlowCondensed, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                            color = style.label.c(),
+                            modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.25f))
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+            Equivalences.original(block.symbol, block.flow)?.takeIf { !isPedal }?.let { original ->
                 Text(
                     stringResource(R.string.graphic_based_on, original),
                     color = style.label.c().copy(alpha = 0.8f), fontSize = 13.sp,
@@ -429,7 +497,11 @@ private fun BlockPanel(
                 Text(stringResource(R.string.graphic_no_knobs), color = style.label.c().copy(alpha = 0.7f), fontSize = 13.sp)
             }
             // Phones: 4 knobs per row; a tablet or a wide window has room for 6.
-            val perRow = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 6 else 4
+            val perRow = if (isPedal) when {
+                floats.size <= 3 -> floats.size.coerceAtLeast(1)
+                floats.size == 4 -> 2
+                else -> 3
+            } else if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 6 else 4
             floats.chunked(perRow).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     row.forEach { p ->
@@ -462,7 +534,7 @@ private fun BlockPanel(
                         }
                     }
                     // Keep the last row's knobs the same width as the others.
-                    repeat(4 - row.size) { Spacer(Modifier.width(76.dp)) }
+                    repeat(perRow - row.size) { Spacer(Modifier.width(76.dp)) }
                 }
                 Spacer(Modifier.height(6.dp))
             }
@@ -490,6 +562,15 @@ private fun BlockPanel(
                     }
                 }
             }
+            if (isPedal) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    EffectTypes.label(block.symbol, block.flow),
+                    color = style.label.c(), fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp,
+                    fontFamily = io.github.zz9pa.amplifree.ui.theme.BarlowCondensed, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().testTag("pedal_type")
+                )
+            }
             if (hasChoices) {
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -498,6 +579,143 @@ private fun BlockPanel(
                         .clickable(role = Role.Button, onClick = onOpenList).testTag("open_list")
                 )
             }
+            // A pedal: a lamp, and a ridged rubber footswitch plate that turns it on and off.
+            if (isPedal && enable != null) {
+                Spacer(Modifier.height(12.dp))
+                val enableDescription = stringResource(R.string.graphic_enable_description, BlockInfo.caption(block.symbol))
+                Box(
+                    Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .size(10.dp)
+                        .then(if (on) Modifier.shadow(8.dp, CircleShape, ambientColor = Color(0xFFFF4A2A), spotColor = Color(0xFFFF4A2A)) else Modifier)
+                        .background(if (on) Color(0xFFFF4A2A) else Color(0xFF3A1A18), CircleShape)
+                        .border(1.dp, Color.Black.copy(alpha = 0.6f), CircleShape)
+                )
+                Spacer(Modifier.height(8.dp))
+                if (pshape.footswitch == Footswitch.ROUND_BUTTON) {
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .size(pshape.plateHeightDp.dp)
+                            .shadow(6.dp, CircleShape)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(Color(0xFFF1F3F5), Color(0xFF9AA0A8), Color(0xFF4A4F57)),
+                                    center = Offset(60f, 50f), radius = 260f
+                                )
+                            )
+                            .clickable(enabled = isConnected, role = Role.Switch) {
+                                on = !on; enable.record.setBool(on); onSetEnable(enable, on)
+                            }
+                            .semantics { contentDescription = enableDescription; stateDescription = if (on) "on" else "off" }
+                            .testTag("footswitch")
+                    )
+                } else {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .fillMaxWidth(0.86f)
+                        .height(pshape.plateHeightDp.dp)
+                        .shadow(4.dp, RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF18181B))
+                        .drawBehind {
+                            var y = 0f
+                            while (y < size.height) {
+                                drawRect(Color(0xFF2E2E33), Offset(0f, y), Size(size.width, 2.dp.toPx()))
+                                drawRect(Color.Black.copy(alpha = 0.6f), Offset(0f, y + 2.dp.toPx()), Size(size.width, 1.dp.toPx()))
+                                y += 5.dp.toPx()
+                            }
+                            drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.Transparent), endY = size.height * 0.4f))
+                        }
+                        .border(1.dp, Color.Black.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
+                        .clickable(enabled = isConnected, role = Role.Switch) {
+                            on = !on; enable.record.setBool(on); onSetEnable(enable, on)
+                        }
+                        .semantics { contentDescription = enableDescription; stateDescription = if (on) "on" else "off" }
+                        .testTag("footswitch")
+                )
+                }
+            }
+        }
+        val faceShape = RoundedCornerShape(if (isAmp) 8.dp else if (isPedal) pshape.cornerDp.dp else 14.dp)
+        val face = Modifier
+            .clip(faceShape)
+            .background(Brush.verticalGradient(listOf(lerp(plate, Color.White, 0.12f), plate, lerp(plate, Color.Black, 0.25f))))
+            .then(if (isAmp || (isPedal && pshape.cornerDp > 16)) Modifier else screws)
+            .then(if (isPedal) speckle else Modifier)
+            .padding(14.dp)
+        if (isAmp) {
+            // A black cloth-covered cabinet around the coloured faceplate.
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF0B0C0E))
+                    .drawBehind {
+                        val step = 6.dp.toPx()
+                        var x = -size.height
+                        while (x < size.width) {
+                            drawLine(Color.White.copy(alpha = 0.035f), Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = 1f)
+                            x += step
+                        }
+                    }
+                    .padding(10.dp)
+            ) { Column(face, content = body) }
+        } else if (isPedal) {
+            // Portrait stompbox, centred, with the two jacks sticking out of its top edge.
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            // The model is not written on the pedal: its name sits above it, still tappable to change it.
+            val title = block.flow?.let { ModelNames.name(it) } ?: BlockInfo.caption(block.symbol)
+            Text(
+                if (canPickModel) "$title  ▾" else title,
+                color = Color(0xFFE9ECEF), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = pshape.maxWidthDp.dp).fillMaxWidth().heightIn(min = MinTouchTarget)
+                    .wrapContentHeight(Alignment.CenterVertically)
+                    .then(if (canPickModel) Modifier.clickable(role = Role.Button, onClick = onPickModel) else Modifier)
+                    .testTag("panel_model")
+            )
+            // The real equipment it is modelled on is a caption outside the pedal.
+            if (original != null) {
+                val uriHandler = LocalUriHandler.current
+                Text(
+                    stringResource(R.string.graphic_based_on, original),
+                    color = Color(0xFF9AA3AD), fontSize = 12.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.widthIn(max = pshape.maxWidthDp.dp).fillMaxWidth().testTag("panel_original")
+                )
+                Text(
+                    stringResource(R.string.graphic_view_photo), color = Color(0xFFF2A93B), fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                    modifier = Modifier.heightIn(min = MinTouchTarget).wrapContentHeight(Alignment.CenterVertically)
+                        .clickable(role = Role.Button) { uriHandler.openUri(Equivalences.imageSearchUrl(original)) }
+                        .testTag("view_photo")
+                )
+            }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    Modifier
+                        .widthIn(max = pshape.maxWidthDp.dp)
+                        .fillMaxWidth()
+                        .drawBehind {
+                            val jw = 22.dp.toPx(); val jh = 12.dp.toPx()
+                            for (fx in listOf(0.22f, 0.78f)) {
+                                val x = size.width * fx - jw / 2
+                                drawRoundRect(
+                                    Brush.horizontalGradient(listOf(Color(0xFF8A8F98), Color(0xFFF4F6F8), Color(0xFF6C7078)), startX = x, endX = x + jw),
+                                    Offset(x, 0f), Size(jw, jh + 4.dp.toPx()), CornerRadius(3.dp.toPx())
+                                )
+                                drawRoundRect(Color(0xFF2A2A2E), Offset(x + 5.dp.toPx(), 0f), Size(jw - 10.dp.toPx(), 5.dp.toPx()), CornerRadius(2.dp.toPx()))
+                            }
+                        }
+                        .padding(top = 12.dp)
+                ) {
+                    Column(face, content = body)
+                }
+            }
+            }
+        } else {
+            Column(face, content = body)
         }
     }
 }
