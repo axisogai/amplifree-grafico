@@ -4,7 +4,7 @@
    "cx": 0.5,
    "cy": 0.2467,
    "r": 0.125,
-   "baked": 2.0,
+   "baked": 0.0,
    "match": "speed|rate",
    "strict": false
   }

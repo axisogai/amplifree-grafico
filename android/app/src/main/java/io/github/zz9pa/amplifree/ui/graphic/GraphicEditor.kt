@@ -315,6 +315,7 @@ fun GraphicEditor(
     onSetBool: (block: String, param: String, value: Boolean) -> Unit,
     onPickModel: (block: String) -> Unit,
     canPickModel: (block: String) -> Boolean,
+    onStepModel: (block: String, direction: Int) -> Unit = { _, _ -> },
     onOpenList: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -342,6 +343,7 @@ fun GraphicEditor(
                 style = ModelLooks.styleFor(current.symbol, current.flow),
                 canPickModel = canPickModel(current.symbol),
                 onPickModel = { onPickModel(current.symbol) },
+                onStepModel = { d -> onStepModel(current.symbol, d) },
                 onSetFloat = onSetFloat,
                 onSetBool = onSetBool,
                 onSetEnable = { p, v -> onSetBool(routingSymbol, p.name, v) },
@@ -361,6 +363,7 @@ private fun BlockPanel(
     style: GearStyle,
     canPickModel: Boolean,
     onPickModel: () -> Unit,
+    onStepModel: (Int) -> Unit,
     onSetFloat: (String, String, Float) -> Unit,
     onSetBool: (String, String, Boolean) -> Unit,
     onSetEnable: (PresetCodec.Param, Boolean) -> Unit,
@@ -372,18 +375,18 @@ private fun BlockPanel(
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (maxWidth >= 640.dp) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    Box(Modifier.weight(1f)) { BlockPanelCore(block, enable, revision, isConnected, paramInfo, style, canPickModel, onPickModel, onSetFloat, onSetBool, onSetEnable, onOpenList) }
+                    Box(Modifier.weight(1f)) { BlockPanelCore(block, enable, revision, isConnected, paramInfo, style, canPickModel, onPickModel, onStepModel, onSetFloat, onSetBool, onSetEnable, onOpenList) }
                     germ(Modifier.width(210.dp).padding(8.dp))
                 }
             } else {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    BlockPanelCore(block, enable, revision, isConnected, paramInfo, style, canPickModel, onPickModel, onSetFloat, onSetBool, onSetEnable, onOpenList)
+                    BlockPanelCore(block, enable, revision, isConnected, paramInfo, style, canPickModel, onPickModel, onStepModel, onSetFloat, onSetBool, onSetEnable, onOpenList)
                     germ(Modifier.widthIn(max = 230.dp).padding(8.dp))
                 }
             }
         }
     } else {
-        BlockPanelCore(block, enable, revision, isConnected, paramInfo, style, canPickModel, onPickModel, onSetFloat, onSetBool, onSetEnable, onOpenList)
+        BlockPanelCore(block, enable, revision, isConnected, paramInfo, style, canPickModel, onPickModel, onStepModel, onSetFloat, onSetBool, onSetEnable, onOpenList)
     }
 }
 
@@ -397,6 +400,7 @@ private fun BlockPanelCore(
     style: GearStyle,
     canPickModel: Boolean,
     onPickModel: () -> Unit,
+    onStepModel: (Int) -> Unit,
     onSetFloat: (String, String, Float) -> Unit,
     onSetBool: (String, String, Boolean) -> Unit,
     onSetEnable: (PresetCodec.Param, Boolean) -> Unit,
@@ -412,7 +416,7 @@ private fun BlockPanelCore(
     if (skinKind && original != null) {
         val skin = rememberSkin(original)
         if (skin != null) {
-            SkinnedPedal(skin, block, enable, revision, isConnected, paramInfo, style, original, canPickModel, onPickModel, onSetFloat, onSetEnable)
+            SkinnedPedal(skin, block, enable, revision, isConnected, paramInfo, style, original, canPickModel, onPickModel, onStepModel, onSetFloat, onSetEnable)
             return
         }
     }
@@ -420,7 +424,7 @@ private fun BlockPanelCore(
         // An effect that copies no real equipment: the generic Line 6 pedal, with a plate colour of its own.
         val skin = rememberGenericSkin(floats.size, (block.flow ?: block.symbol))
         if (skin != null) {
-            SkinnedPedal(skin, block, enable, revision, isConnected, paramInfo, style, null, canPickModel, onPickModel, onSetFloat, onSetEnable)
+            SkinnedPedal(skin, block, enable, revision, isConnected, paramInfo, style, null, canPickModel, onPickModel, onStepModel, onSetFloat, onSetEnable)
             return
         }
     }
@@ -464,22 +468,19 @@ private fun BlockPanelCore(
         }
         val body: @Composable ColumnScope.() -> Unit = {
             ArtKinds.forBlock(block.symbol, block.flow)?.takeIf { !isPedal }?.let { kind ->
-                GearArt(kind, style, Modifier.align(Alignment.CenterHorizontally).height(84.dp).testTag("panel_art"), led = if (enable != null) on else null)
+                val picture = rememberGearImage(GearPictures.path(block.symbol, block.flow))
+                if (picture != null) {
+                    androidx.compose.foundation.Image(
+                        picture, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().heightIn(max = 260.dp)
+                            .graphicsLayer { alpha = if (enable != null && !on) 0.6f else 1f }.testTag("panel_art")
+                    )
+                } else GearArt(kind, style, Modifier.align(Alignment.CenterHorizontally).height(84.dp).testTag("panel_art"), led = if (enable != null) on else null)
                 Spacer(Modifier.height(8.dp))
             }
             if (!isPedal) Row(verticalAlignment = Alignment.CenterVertically) {
                 val title = block.flow?.let { ModelNames.name(it) } ?: BlockInfo.caption(block.symbol)
-                Text(
-                    if (canPickModel) "$title  ▾" else title,
-                    color = style.label.c(), fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = MinTouchTarget)
-                        .wrapContentHeight(Alignment.CenterVertically)
-                        .then(if (canPickModel) Modifier.clickable(role = Role.Button, onClick = onPickModel) else Modifier)
-                        .testTag("panel_model")
-                )
+                ModelTitle(title, canPickModel, style.label.c(), 20.sp, FontWeight.Bold, onPickModel, onStepModel, Modifier.weight(1f))
                 if (enable != null && !isPedal) {
                     val enableDescription = stringResource(R.string.graphic_enable_description, BlockInfo.caption(block.symbol))
                     Switch(
@@ -712,15 +713,8 @@ private fun BlockPanelCore(
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             // The model is not written on the pedal: its name sits above it, still tappable to change it.
             val title = block.flow?.let { ModelNames.name(it) } ?: BlockInfo.caption(block.symbol)
-            Text(
-                if (canPickModel) "$title  ▾" else title,
-                color = Color(0xFFE9ECEF), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = pshape.maxWidthDp.dp).fillMaxWidth().heightIn(min = MinTouchTarget)
-                    .wrapContentHeight(Alignment.CenterVertically)
-                    .then(if (canPickModel) Modifier.clickable(role = Role.Button, onClick = onPickModel) else Modifier)
-                    .testTag("panel_model")
-            )
+            ModelTitle(title, canPickModel, Color(0xFFE9ECEF), 15.sp, FontWeight.SemiBold, onPickModel, onStepModel,
+                Modifier.widthIn(max = pshape.maxWidthDp.dp).fillMaxWidth(), centered = true, maxLines = 1)
             // The real equipment it is modelled on is a caption outside the pedal.
             if (original != null) {
                 val uriHandler = LocalUriHandler.current

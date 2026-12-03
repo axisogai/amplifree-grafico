@@ -1,0 +1,56 @@
+{
+ "knobs": [
+  {
+   "cx": 0.3315,
+   "cy": 0.1267,
+   "r": 0.0558,
+   "baked": -4.1,
+   "match": "mode|filter|type",
+   "strict": true
+  },
+  {
+   "cx": 0.3304,
+   "cy": 0.3167,
+   "r": 0.058,
+   "baked": 28.0,
+   "match": "peak|res|q|reson",
+   "strict": false
+  },
+  {
+   "cx": 0.3304,
+   "cy": 0.5075,
+   "r": 0.058,
+   "baked": -31.0,
+   "match": "depth|sens|gain|level|mix",
+   "strict": false
+  }
+ ],
+ "toggle": {
+  "x": 0.067,
+  "y": 0.625,
+  "w": 0.8705,
+  "h": 0.35
+ },
+ "leds": [
+  {
+   "cx": 0.5446,
+   "cy": 0.2483,
+   "r": 0.0156,
+   "color": "#FF3030",
+   "follows": true,
+   "draw": false
+  }
+ ],
+ "dead": [
+  {
+   "cx": 0.7031,
+   "cy": 0.3042,
+   "r": 0.0502
+  },
+  {
+   "cx": 0.7031,
+   "cy": 0.4167,
+   "r": 0.0502
+  }
+ ]
+}

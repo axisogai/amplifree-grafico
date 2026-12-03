@@ -165,6 +165,7 @@ internal fun SkinnedPedal(
     original: String?,
     canPickModel: Boolean,
     onPickModel: () -> Unit,
+    onStepModel: (Int) -> Unit,
     onSetFloat: (String, String, Float) -> Unit,
     onSetEnable: (PresetCodec.Param, Boolean) -> Unit
 ) {
@@ -183,13 +184,7 @@ internal fun SkinnedPedal(
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("block_panel_${block.symbol}")) {
-        Text(
-            if (canPickModel) "$title  ▾" else title,
-            color = labelColor, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2,
-            modifier = Modifier.heightIn(min = MinTouchTarget).wrapContentHeight(Alignment.CenterVertically)
-                .then(if (canPickModel) Modifier.clickable(role = Role.Button, onClick = onPickModel) else Modifier)
-                .testTag("panel_model")
-        )
+        ModelTitle(title, canPickModel, labelColor, 20.sp, FontWeight.Bold, onPickModel, onStepModel, Modifier.fillMaxWidth())
         if (original != null) Text(stringResource(R.string.graphic_based_on, original), color = labelColor.copy(alpha = 0.8f), fontSize = 13.sp,
             modifier = Modifier.testTag("panel_original"))
         if (original != null) Text(
@@ -216,12 +211,12 @@ internal fun SkinnedPedal(
                 drawSkinLeds(spec.leds, on)
                 drawSkinDead(spec, assign)
                 if (skin.labels) {
-                    val st = androidx.compose.ui.text.TextStyle(color = Color(0xFF15171A), fontSize = (size.width / 34f).toSp(), fontWeight = FontWeight.Bold)
-                    // The effect's name on the coloured plate, to the right of the lamp.
-                    val nameStyle = androidx.compose.ui.text.TextStyle(color = Color(0xFF15171A), fontSize = (size.width / 20f).toSp(), fontWeight = FontWeight.ExtraBold)
+                    val st = androidx.compose.ui.text.TextStyle(color = Color(0xFF15171A), fontSize = (size.width / 27f).toSp(), fontWeight = FontWeight.SemiBold, fontFamily = io.github.zz9pa.amplifree.ui.theme.BarlowCondensed)
+                    // The effect's name, centred on the coloured plate (the lamp sits at its left).
+                    val nameStyle = androidx.compose.ui.text.TextStyle(color = Color(0xFF15171A), fontSize = (size.width / 13f).toSp(), fontWeight = FontWeight.Bold, fontFamily = io.github.zz9pa.amplifree.ui.theme.BarlowCondensed)
                     val nl = measurer.measure(title, nameStyle, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        constraints = androidx.compose.ui.unit.Constraints(maxWidth = (size.width * 0.62f).toInt().coerceAtLeast(1)))
-                    drawText(nl, topLeft = Offset(size.width * 0.57f - nl.size.width / 2f, size.height * (1050f / 2268f) - nl.size.height / 2f))
+                        constraints = androidx.compose.ui.unit.Constraints(maxWidth = (size.width * 0.52f).toInt().coerceAtLeast(1)))
+                    drawText(nl, topLeft = Offset(size.width * 0.506f - nl.size.width / 2f, size.height * (1050f / 2268f) - nl.size.height / 2f))
                     spec.knobs.forEachIndexed { k, sk ->
                         val pi = assign[k] ?: return@forEachIndexed
                         val tl = measurer.measure(floats[pi].name.removeSuffix("State"), st, maxLines = 1,

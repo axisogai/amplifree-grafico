@@ -449,6 +449,14 @@ fun SignalChainEditorScreen(
                     onSetBool = onSetBool,
                     onPickModel = { picking = it },
                     canPickModel = { modelChoices(it).size > 1 && isConnected },
+                    onStepModel = { sym, dir ->
+                        // Previous / next model of the picker's list, wrapping round.
+                        val list = modelChoices(sym)
+                        if (list.size > 1) {
+                            val i = list.indexOf(blocks.firstOrNull { it.symbol == sym }?.flow)
+                            onSwapModel(sym, list[Math.floorMod((if (i < 0) 0 else i) + dir, list.size)])
+                        }
+                    },
                     onOpenList = { graphic = false }
                 )
                 Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) { footer() }

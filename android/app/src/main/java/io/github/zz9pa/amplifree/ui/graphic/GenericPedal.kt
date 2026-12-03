@@ -46,7 +46,7 @@ internal object GenericPedal {
             )
         }
         val led = SkinLed(222f / W, 1050f / H, 22f / W, android.graphics.Color.parseColor("#FF3A2A"), follows = true, draw = true)
-        return SkinSpec(knobs, SkinRect(305f / W, 1190f / H, 645f / W, 370f / H), listOf(led))
+        return SkinSpec(knobs, SkinRect(140f / W, 1115f / H, 955f / W, 1100f / H), listOf(led))
     }
 }
 
