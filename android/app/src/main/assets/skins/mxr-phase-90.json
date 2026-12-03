@@ -1,0 +1,29 @@
+{
+ "knobs": [
+  {
+   "cx": 0.5,
+   "cy": 0.2467,
+   "r": 0.125,
+   "baked": 2.0,
+   "match": "speed|rate",
+   "strict": false
+  }
+ ],
+ "toggle": {
+  "x": 0.4018,
+  "y": 0.6167,
+  "w": 0.1953,
+  "h": 0.125
+ },
+ "leds": [
+  {
+   "cx": 0.4989,
+   "cy": 0.5683,
+   "r": 0.0268,
+   "color": "#FF3030",
+   "follows": true,
+   "draw": false
+  }
+ ],
+ "dead": []
+}

@@ -5,35 +5,40 @@
    "cy": 0.3054,
    "r": 0.0354,
    "baked": 5.0,
-   "match": "rate"
+   "match": "rate",
+   "strict": false
   },
   {
    "cx": 0.499,
    "cy": 0.3082,
    "r": 0.0354,
    "baked": 5.0,
-   "match": "speed"
+   "match": "speed",
+   "strict": false
   },
   {
    "cx": 0.3958,
    "cy": 0.4616,
    "r": 0.0354,
    "baked": 8.0,
-   "match": "depth"
+   "match": "depth",
+   "strict": false
   },
   {
    "cx": 0.499,
    "cy": 0.4616,
    "r": 0.0354,
    "baked": -5.0,
-   "match": "level|volume"
+   "match": "level|volume",
+   "strict": false
   },
   {
    "cx": 0.6031,
    "cy": 0.4616,
    "r": 0.0354,
    "baked": 45.0,
-   "match": "transition|drive"
+   "match": "transition|drive",
+   "strict": false
   }
  ],
  "toggle": {
@@ -58,6 +63,18 @@
    "color": "#FFFFFF",
    "follows": true,
    "draw": false
+  }
+ ],
+ "dead": [
+  {
+   "cx": 0.6031,
+   "cy": 0.7308,
+   "r": 0.0437
+  },
+  {
+   "cx": 0.4667,
+   "cy": 0.5635,
+   "r": 0.0167
   }
  ]
 }

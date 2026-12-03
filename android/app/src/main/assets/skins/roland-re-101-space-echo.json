@@ -1,0 +1,121 @@
+{
+ "knobs": [
+  {
+   "cx": 0.5917,
+   "cy": 0.6205,
+   "r": 0.0367,
+   "baked": 0.0,
+   "match": "repeat|time|rate|delay",
+   "strict": false
+  },
+  {
+   "cx": 0.6825,
+   "cy": 0.6205,
+   "r": 0.0367,
+   "baked": 54.0,
+   "match": "intens|feedback|regen",
+   "strict": false
+  },
+  {
+   "cx": 0.7775,
+   "cy": 0.6205,
+   "r": 0.0367,
+   "baked": -55.0,
+   "match": "echo|mix|level|volume",
+   "strict": false
+  },
+  {
+   "cx": 0.7775,
+   "cy": 0.4587,
+   "r": 0.0367,
+   "baked": -52.0,
+   "match": "reverb",
+   "strict": true
+  },
+  {
+   "cx": 0.5917,
+   "cy": 0.4587,
+   "r": 0.0367,
+   "baked": 0.0,
+   "match": "bass|low",
+   "strict": true
+  },
+  {
+   "cx": 0.6833,
+   "cy": 0.4587,
+   "r": 0.0367,
+   "baked": 0.0,
+   "match": "treble|high",
+   "strict": true
+  },
+  {
+   "cx": 0.4475,
+   "cy": 0.5212,
+   "r": 0.0517,
+   "baked": 0.0,
+   "match": "mode|select|head",
+   "strict": true
+  }
+ ],
+ "toggle": {
+  "x": 0.8292,
+  "y": 0.558,
+  "w": 0.0958,
+  "h": 0.1116
+ },
+ "leds": [
+  {
+   "cx": 0.1117,
+   "cy": 0.404,
+   "r": 0.0117,
+   "color": "#FF3030",
+   "follows": false,
+   "draw": false
+  },
+  {
+   "cx": 0.8483,
+   "cy": 0.6205,
+   "r": 0.0133,
+   "color": "#FF3030",
+   "follows": true,
+   "draw": false
+  }
+ ],
+ "dead": [
+  {
+   "cx": 0.1108,
+   "cy": 0.6194,
+   "r": 0.0367
+  },
+  {
+   "cx": 0.215,
+   "cy": 0.6194,
+   "r": 0.0367
+  },
+  {
+   "cx": 0.3175,
+   "cy": 0.6194,
+   "r": 0.0367
+  },
+  {
+   "cx": 0.4125,
+   "cy": 0.7612,
+   "r": 0.0167
+  },
+  {
+   "cx": 0.5392,
+   "cy": 0.75,
+   "r": 0.0233
+  },
+  {
+   "cx": 0.6733,
+   "cy": 0.75,
+   "r": 0.0233
+  },
+  {
+   "cx": 0.8375,
+   "cy": 0.7556,
+   "r": 0.0167
+  }
+ ]
+}

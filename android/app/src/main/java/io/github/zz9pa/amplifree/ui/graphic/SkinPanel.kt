@@ -18,6 +18,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.Path
@@ -41,23 +45,33 @@ import io.github.zz9pa.amplifree.ui.ModelNames
 import io.github.zz9pa.amplifree.ui.components.MinTouchTarget
 import org.json.JSONObject
 
-internal class LoadedSkin(val image: ImageBitmap, val spec: SkinSpec)
+/**
+ * [image] is what is drawn; [cropFrom] is the picture the knobs are cut from (the same unless the drawn one has the
+ * knobs removed); [tint] colours [tintRect] (the label plate); [labels] writes each knob's parameter name under it.
+ */
+internal class LoadedSkin(
+    val image: ImageBitmap, val spec: SkinSpec, val cropFrom: ImageBitmap = image,
+    val tint: Color? = null, val tintRect: SkinRect? = null, val labels: Boolean = false
+)
 
 /** Reads assets/skins/<slug>.png and .json, or null when the original has no skin. */
 @Composable
-internal fun rememberSkin(original: String?): LoadedSkin? {
+internal fun rememberSkin(original: String?): LoadedSkin? = rememberSkinAsset(original?.let { "skins/" + Skins.slug(it) })
+
+/** Reads assets/<path>.png and <path>.json (the picture and where its controls are), or null when missing. */
+@Composable
+internal fun rememberSkinAsset(path: String?): LoadedSkin? {
     val ctx = LocalContext.current
-    return remember(original) {
-        if (original == null) return@remember null
-        val slug = Skins.slug(original)
+    return remember(path) {
+        if (path == null) return@remember null
         runCatching {
-            val bmp = ctx.assets.open("skins/$slug.png").use { BitmapFactory.decodeStream(it) } ?: return@runCatching null
-            val j = JSONObject(ctx.assets.open("skins/$slug.json").use { String(it.readBytes()) })
+            val bmp = ctx.assets.open("$path.png").use { BitmapFactory.decodeStream(it) } ?: return@runCatching null
+            val j = JSONObject(ctx.assets.open("$path.json").use { String(it.readBytes()) })
             val ks = j.optJSONArray("knobs")
             val knobs = (0 until (ks?.length() ?: 0)).map {
                 val k = ks!!.getJSONObject(it)
                 SkinKnob(k.getDouble("cx").toFloat(), k.getDouble("cy").toFloat(), k.getDouble("r").toFloat(),
-                    k.getDouble("baked").toFloat(), Regex(k.getString("match"), RegexOption.IGNORE_CASE))
+                    k.getDouble("baked").toFloat(), Regex(k.getString("match"), RegexOption.IGNORE_CASE), k.optBoolean("strict", false))
             }
             val t = j.optJSONObject("toggle")?.let { SkinRect(it.getDouble("x").toFloat(), it.getDouble("y").toFloat(), it.getDouble("w").toFloat(), it.getDouble("h").toFloat()) }
             val ls = j.optJSONArray("leds")
@@ -66,8 +80,71 @@ internal fun rememberSkin(original: String?): LoadedSkin? {
                 SkinLed(o.getDouble("cx").toFloat(), o.getDouble("cy").toFloat(), o.getDouble("r").toFloat(),
                     android.graphics.Color.parseColor(o.getString("color")), o.optBoolean("follows", true), o.optBoolean("draw", false))
             }
-            LoadedSkin(bmp.asImageBitmap(), SkinSpec(knobs, t, l))
+            val ds = j.optJSONArray("dead")
+            val d = (0 until (ds?.length() ?: 0)).map {
+                val o = ds!!.getJSONObject(it)
+                SkinDead(o.getDouble("cx").toFloat(), o.getDouble("cy").toFloat(), o.getDouble("r").toFloat())
+            }
+            LoadedSkin(bmp.asImageBitmap(), SkinSpec(knobs, t, l, d))
         }.getOrNull()
+    }
+}
+
+/** The lamps of a picture: lit with a glow, or (when they follow the effect and it is off) covered dark. */
+internal fun DrawScope.drawSkinLeds(leds: List<SkinLed>, on: Boolean) {
+    for (l in leds) {
+        val c = Offset(l.cx * size.width, l.cy * size.height)
+        val r = l.r * size.width
+        val col = Color(l.color)
+        val lit = on || !l.follows
+        if (l.draw) {
+            drawCircle(Color(0xFF15161A), r * 1.5f, c)
+            drawCircle(Color(0xFF9A9CA4), r * 1.5f, c, style = Stroke(r * 0.3f))
+        }
+        if (lit) {
+            // Glow: the colour added over the picture, strongest at the lamp.
+            drawCircle(
+                Brush.radialGradient(listOf(col.copy(alpha = 0.9f), col.copy(alpha = 0.3f), Color.Transparent), center = c, radius = r * 3.8f),
+                radius = r * 3.8f, center = c, blendMode = BlendMode.Plus
+            )
+            drawCircle(col, r, c)
+            drawCircle(Color.White.copy(alpha = 0.85f), r * 0.4f, c)
+        } else {
+            // Lamp off: cover the lit lamp of the picture with a dark version of its colour.
+            drawCircle(androidx.compose.ui.graphics.lerp(col, Color.Black, 0.82f), r * 1.05f, c)
+        }
+    }
+}
+
+/** A small X in the middle of a control that does nothing. */
+internal fun DrawScope.drawDeadX(c: Offset, r: Float) {
+    val h = (r * 0.3f).coerceIn(5f, 18f)
+    val w = (h * 0.28f).coerceAtLeast(1.5f)
+    for ((col, sw) in listOf(Color.Black.copy(alpha = 0.75f) to w * 2.4f, Color(0xFFEDEDED) to w)) {
+        drawLine(col, Offset(c.x - h, c.y - h), Offset(c.x + h, c.y + h), sw, StrokeCap.Round)
+        drawLine(col, Offset(c.x - h, c.y + h), Offset(c.x + h, c.y - h), sw, StrokeCap.Round)
+    }
+}
+
+internal fun DrawScope.drawSkinDead(spec: SkinSpec, assign: List<Int?>) {
+    for (d in spec.dead) drawDeadX(Offset(d.cx * size.width, d.cy * size.height), d.r * size.width)
+    // A knob of the picture the pedal has no parameter for does nothing either.
+    spec.knobs.forEachIndexed { k, sk -> if (assign.getOrNull(k) == null) drawDeadX(Offset(sk.cx * size.width, sk.cy * size.height), sk.r * size.width) }
+}
+
+/** A picture shown for company (for example a pedal that drives an amp): lamps glow, every control carries an X. */
+@Composable
+internal fun AccessoryPicture(path: String, caption: String, modifier: Modifier = Modifier) {
+    val skin = rememberSkinAsset(path) ?: return
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().aspectRatio(skin.image.width.toFloat() / skin.image.height)) {
+            Canvas(Modifier.matchParentSize()) {
+                drawImage(skin.image, dstSize = IntSize(size.width.toInt(), size.height.toInt()))
+                drawSkinLeds(skin.spec.leds, true)
+                drawSkinDead(skin.spec, emptyList())
+            }
+        }
+        Text(caption, color = Color(GearStyle.DEFAULT.label).copy(alpha = 0.8f), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -85,7 +162,7 @@ internal fun SkinnedPedal(
     isConnected: Boolean,
     paramInfo: Map<String, ParamInfo>,
     style: GearStyle,
-    original: String,
+    original: String?,
     canPickModel: Boolean,
     onPickModel: () -> Unit,
     onSetFloat: (String, String, Float) -> Unit,
@@ -94,13 +171,16 @@ internal fun SkinnedPedal(
     val floats = block.params.filter { it.isFloat }
     val spec = skin.spec
     val assign = remember(block.symbol, block.flow, floats.map { it.name }) {
-        Skins.assign(spec.knobs.map { it.match }, floats.map { it.name })
+        Skins.assign(spec.knobs.map { it.match }, floats.map { it.name }, spec.knobs.map { it.strict })
     }
     val extra = floats.filterIndexed { i, _ -> i !in assign.filterNotNull() }
     var on by rememberSaveable(block.symbol, revision) { mutableStateOf(enable?.record?.asBool ?: true) }
     val uriHandler = LocalUriHandler.current
     val title = block.flow?.let { ModelNames.name(it) } ?: BlockInfo.caption(block.symbol)
-    val labelColor = Color(style.label)
+    // The pedal is the picture; everything around it sits on the app's dark background, so use light text whatever the model's plate colour.
+    val light = GearStyle.DEFAULT
+    val labelColor = Color(light.label)
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("block_panel_${block.symbol}")) {
         Text(
@@ -110,9 +190,9 @@ internal fun SkinnedPedal(
                 .then(if (canPickModel) Modifier.clickable(role = Role.Button, onClick = onPickModel) else Modifier)
                 .testTag("panel_model")
         )
-        Text(stringResource(R.string.graphic_based_on, original), color = labelColor.copy(alpha = 0.8f), fontSize = 13.sp,
+        if (original != null) Text(stringResource(R.string.graphic_based_on, original), color = labelColor.copy(alpha = 0.8f), fontSize = 13.sp,
             modifier = Modifier.testTag("panel_original"))
-        Text(
+        if (original != null) Text(
             stringResource(R.string.graphic_view_photo), color = Color(0xFFF2A93B), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.heightIn(min = MinTouchTarget).wrapContentHeight(Alignment.CenterVertically)
                 .clickable(role = Role.Button) { uriHandler.openUri(Equivalences.imageSearchUrl(original)) }
@@ -128,27 +208,26 @@ internal fun SkinnedPedal(
         ) {
             Canvas(Modifier.matchParentSize()) {
                 drawImage(skin.image, dstSize = IntSize(size.width.toInt(), size.height.toInt()))
+                if (skin.tint != null && skin.tintRect != null) {
+                    val t = skin.tintRect
+                    drawRect(skin.tint, Offset(t.x * size.width, t.y * size.height), androidx.compose.ui.geometry.Size(t.w * size.width, t.h * size.height), blendMode = BlendMode.Color)
+                }
                 if (!on) drawRect(Color.Black.copy(alpha = 0.45f))
-                for (l in spec.leds) {
-                    val c = Offset(l.cx * size.width, l.cy * size.height)
-                    val r = l.r * size.width
-                    val col = Color(l.color)
-                    val lit = on || !l.follows
-                    if (l.draw) {
-                        drawCircle(Color(0xFF15161A), r * 1.5f, c)
-                        drawCircle(Color(0xFF9A9CA4), r * 1.5f, c, style = androidx.compose.ui.graphics.drawscope.Stroke(r * 0.3f))
-                    }
-                    if (lit) {
-                        // Glow: the colour added over the picture, strongest at the lamp.
-                        drawCircle(
-                            Brush.radialGradient(listOf(col.copy(alpha = 0.9f), col.copy(alpha = 0.3f), Color.Transparent), center = c, radius = r * 3.8f),
-                            radius = r * 3.8f, center = c, blendMode = BlendMode.Plus
-                        )
-                        drawCircle(col, r, c)
-                        drawCircle(Color.White.copy(alpha = 0.85f), r * 0.4f, c)
-                    } else {
-                        // Lamp off: cover the lit lamp of the picture with a dark version of its colour.
-                        drawCircle(androidx.compose.ui.graphics.lerp(col, Color.Black, 0.82f), r * 1.05f, c)
+                drawSkinLeds(spec.leds, on)
+                drawSkinDead(spec, assign)
+                if (skin.labels) {
+                    val st = androidx.compose.ui.text.TextStyle(color = Color(0xFF15171A), fontSize = (size.width / 34f).toSp(), fontWeight = FontWeight.Bold)
+                    // The effect's name on the coloured plate, to the right of the lamp.
+                    val nameStyle = androidx.compose.ui.text.TextStyle(color = Color(0xFF15171A), fontSize = (size.width / 20f).toSp(), fontWeight = FontWeight.ExtraBold)
+                    val nl = measurer.measure(title, nameStyle, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        constraints = androidx.compose.ui.unit.Constraints(maxWidth = (size.width * 0.62f).toInt().coerceAtLeast(1)))
+                    drawText(nl, topLeft = Offset(size.width * 0.57f - nl.size.width / 2f, size.height * (1050f / 2268f) - nl.size.height / 2f))
+                    spec.knobs.forEachIndexed { k, sk ->
+                        val pi = assign[k] ?: return@forEachIndexed
+                        val tl = measurer.measure(floats[pi].name.removeSuffix("State"), st, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            constraints = androidx.compose.ui.unit.Constraints(maxWidth = (sk.r * size.width * 2.6f).toInt().coerceAtLeast(1)))
+                        drawText(tl, topLeft = Offset(sk.cx * size.width - tl.size.width / 2f, sk.cy * size.height + sk.r * size.width + 4f))
                     }
                 }
             }
@@ -195,7 +274,7 @@ internal fun SkinnedPedal(
                         if (range != null) {
                             var shown by remember(block.symbol, p.name, revision) { mutableFloatStateOf(v0) }
                             Knob(
-                                label = p.name.removeSuffix("State"), value = shown, range = range, enabled = isConnected, style = style,
+                                label = p.name.removeSuffix("State"), value = shown, range = range, enabled = isConnected, style = light,
                                 display = if (range.start >= 0f && range.endInclusive <= 1f) scaleDisplay(shown) else "%.1f".format(shown),
                                 onPreview = { shown = it },
                                 onCommit = { nv -> shown = nv; p.record.setFloat(nv); onSetFloat(block.symbol, p.name, nv) }
@@ -276,14 +355,14 @@ private fun SkinKnobView(
         val centre = Offset(size.width / 2f, size.height / 2f)
         val circle = Path().apply { addOval(androidx.compose.ui.geometry.Rect(centre, size.width / 2f)) }
         // Source square of the picture around the knob, in image pixels.
-        val iw = skin.image.width; val ih = skin.image.height
-        val srcR = sk.r * iw
-        val srcX = (sk.cx * iw - srcR).toInt(); val srcY = (sk.cy * ih - srcR).toInt()
+        val iw = skin.cropFrom.width; val ih = skin.cropFrom.height
+        val srcR = sk.srcR * iw
+        val srcX = (sk.srcCx * iw - srcR).toInt(); val srcY = (sk.srcCy * ih - srcR).toInt()
         val side = (srcR * 2).toInt()
         clipPath(circle) {
             rotate(Skins.rotation(frac, sk.bakedDeg), pivot = centre) {
                 drawImage(
-                    skin.image,
+                    skin.cropFrom,
                     srcOffset = androidx.compose.ui.unit.IntOffset(srcX.coerceAtLeast(0), srcY.coerceAtLeast(0)),
                     srcSize = IntSize(side.coerceAtMost(iw), side.coerceAtMost(ih)),
                     dstSize = IntSize(size.width.toInt(), size.height.toInt())

@@ -5,42 +5,48 @@
    "cy": 0.2225,
    "r": 0.0692,
    "baked": 0.0,
-   "match": "blend|mix"
+   "match": "blend|mix",
+   "strict": false
   },
   {
    "cx": 0.5,
    "cy": 0.2225,
    "r": 0.0692,
    "baked": 0.0,
-   "match": "feedback|regen|repeat"
+   "match": "feedback|regen|repeat",
+   "strict": false
   },
   {
    "cx": 0.6998,
    "cy": 0.2225,
    "r": 0.0692,
    "baked": 0.0,
-   "match": "delay|time"
+   "match": "delay|time",
+   "strict": false
   },
   {
    "cx": 0.3002,
    "cy": 0.3808,
    "r": 0.0692,
    "baked": 0.0,
-   "match": "level|volume"
+   "match": "level|volume",
+   "strict": false
   },
   {
    "cx": 0.4989,
    "cy": 0.3808,
    "r": 0.0692,
    "baked": 0.0,
-   "match": "rate|speed"
+   "match": "rate|speed",
+   "strict": false
   },
   {
    "cx": 0.6998,
    "cy": 0.3808,
    "r": 0.0692,
    "baked": 0.0,
-   "match": "depth|intensity"
+   "match": "depth|intensity",
+   "strict": false
   }
  ],
  "toggle": {
@@ -66,5 +72,6 @@
    "follows": true,
    "draw": false
   }
- ]
+ ],
+ "dead": []
 }

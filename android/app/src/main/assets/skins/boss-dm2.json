@@ -5,21 +5,24 @@
    "cy": 0.2183,
    "r": 0.0781,
    "baked": 0.0,
-   "match": "time|rate|repeat|delay"
+   "match": "time|rate|repeat|delay",
+   "strict": false
   },
   {
    "cx": 0.4989,
    "cy": 0.2975,
    "r": 0.058,
    "baked": 0.0,
-   "match": "mix|level|echo|volume"
+   "match": "mix|level|echo|volume",
+   "strict": false
   },
   {
    "cx": 0.6283,
    "cy": 0.2183,
    "r": 0.0781,
    "baked": 0.0,
-   "match": "feedback|intensity|regen|repeats"
+   "match": "feedback|intensity|regen|repeats",
+   "strict": false
   }
  ],
  "toggle": {
@@ -37,5 +40,6 @@
    "follows": true,
    "draw": false
   }
- ]
+ ],
+ "dead": []
 }

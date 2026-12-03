@@ -5,28 +5,32 @@
    "cy": 0.3026,
    "r": 0.0396,
    "baked": 0.0,
-   "match": "level|volume|out"
+   "match": "level|volume|out",
+   "strict": false
   },
   {
    "cx": 0.449,
    "cy": 0.3026,
    "r": 0.0396,
    "baked": -58.0,
-   "match": "hi|treble|high"
+   "match": "hi|treble|high",
+   "strict": false
   },
   {
    "cx": 0.551,
    "cy": 0.304,
    "r": 0.0396,
    "baked": 0.0,
-   "match": "lo|bass|low"
+   "match": "lo|bass|low",
+   "strict": false
   },
   {
    "cx": 0.6531,
    "cy": 0.3026,
    "r": 0.0396,
    "baked": -68.0,
-   "match": "drive|gain|tube"
+   "match": "drive|gain|tube",
+   "strict": false
   }
  ],
  "toggle": {
@@ -52,5 +56,6 @@
    "follows": true,
    "draw": false
   }
- ]
+ ],
+ "dead": []
 }

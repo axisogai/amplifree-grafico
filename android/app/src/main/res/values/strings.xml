@@ -166,6 +166,7 @@
     <string name="save_replaces">This replaces \"%1$s\" in slot %2$d. You can undo it straight after.</string>
     <string name="save_confirm">SAVE</string>
     <string name="graphic_enable_description">%1$s on or off</string>
+    <string name="graphic_germ_caption">Germ pedal (drives the front end of this amp) — picture only</string>
     <string name="graphic_based_on">Based on: %1$s</string>
     <string name="graphic_view_photo">See photos of the original (opens browser)</string>
     <string name="editor_paste_tone">Paste tone</string>

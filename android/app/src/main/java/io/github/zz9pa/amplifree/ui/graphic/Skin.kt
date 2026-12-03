@@ -1,7 +1,12 @@
 package io.github.zz9pa.amplifree.ui.graphic
 
 /** A knob drawn in a pedal photo: centre and radius as fractions of the image width/height. */
-class SkinKnob(val cx: Float, val cy: Float, val r: Float, val bakedDeg: Float, val match: Regex)
+/** [strict]: only a parameter whose name matches may drive this knob (it never takes a leftover one). */
+class SkinKnob(
+    val cx: Float, val cy: Float, val r: Float, val bakedDeg: Float, val match: Regex, val strict: Boolean = false,
+    /** Where the knob's picture is cut from ([LoadedSkin.cropFrom]) when that is not where the knob is drawn. */
+    val srcCx: Float = cx, val srcCy: Float = cy, val srcR: Float = r
+)
 
 /** A rectangle as fractions of the image. */
 class SkinRect(val x: Float, val y: Float, val w: Float, val h: Float)
@@ -12,7 +17,10 @@ class SkinRect(val x: Float, val y: Float, val w: Float, val h: Float)
  */
 class SkinLed(val cx: Float, val cy: Float, val r: Float, val color: Int, val follows: Boolean, val draw: Boolean)
 
-class SkinSpec(val knobs: List<SkinKnob>, val toggle: SkinRect?, val leds: List<SkinLed>)
+/** A control in the picture that does nothing in the app; it is drawn with a small X. */
+class SkinDead(val cx: Float, val cy: Float, val r: Float)
+
+class SkinSpec(val knobs: List<SkinKnob>, val toggle: SkinRect?, val leds: List<SkinLed>, val dead: List<SkinDead> = emptyList())
 
 /** Pure helpers for pedal skins (artwork supplied by the user, kept in assets/skins). */
 object Skins {
@@ -25,14 +33,14 @@ object Skins {
      * still without one, the next unused parameter in order. The result has one entry per knob
      * (an index into [names], or null when the pedal has fewer parameters than the picture has knobs).
      */
-    fun assign(patterns: List<Regex>, names: List<String>): List<Int?> {
+    fun assign(patterns: List<Regex>, names: List<String>, strict: List<Boolean> = emptyList()): List<Int?> {
         val used = BooleanArray(names.size)
         val out = arrayOfNulls<Int>(patterns.size)
         patterns.forEachIndexed { k, re ->
             val i = names.indices.firstOrNull { !used[it] && re.containsMatchIn(names[it]) }
             if (i != null) { used[i] = true; out[k] = i }
         }
-        for (k in out.indices) if (out[k] == null) {
+        for (k in out.indices) if (out[k] == null && strict.getOrElse(k) { false } == false) {
             val i = names.indices.firstOrNull { !used[it] }
             if (i != null) { used[i] = true; out[k] = i }
         }

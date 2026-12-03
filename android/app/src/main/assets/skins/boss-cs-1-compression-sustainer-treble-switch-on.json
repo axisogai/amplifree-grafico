@@ -5,14 +5,16 @@
    "cy": 0.2469,
    "r": 0.0879,
    "baked": 5.0,
-   "match": "sustain|comp|gain|squash"
+   "match": "sustain|comp|gain|squash",
+   "strict": false
   },
   {
    "cx": 0.6234,
    "cy": 0.2469,
    "r": 0.0879,
    "baked": 4.0,
-   "match": "level|volume|out"
+   "match": "level|volume|out",
+   "strict": false
   }
  ],
  "toggle": {
@@ -29,6 +31,13 @@
    "color": "#FF3030",
    "follows": true,
    "draw": false
+  }
+ ],
+ "dead": [
+  {
+   "cx": 0.4979,
+   "cy": 0.3354,
+   "r": 0.0391
   }
  ]
 }

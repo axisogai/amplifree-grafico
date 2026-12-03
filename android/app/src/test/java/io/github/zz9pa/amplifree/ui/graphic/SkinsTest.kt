@@ -17,6 +17,12 @@ class SkinsTest {
         assertEquals(listOf(0, 1, null), Skins.assign(re, listOf("A", "B")))
     }
 
+    @Test fun strictKnobsNeverTakeLeftovers() {
+        val re = listOf("cutoff", "mix").map { Regex(it, RegexOption.IGNORE_CASE) }
+        assertEquals(listOf(null, 0), Skins.assign(re, listOf("Mix"), listOf(true, true)))
+        assertEquals(listOf(0, null), Skins.assign(re, listOf("Other"), listOf(false, true)))
+    }
+
     @Test fun rotationEndpoints() {
         assertEquals(0f, Skins.rotation(0f, -135f), 0.001f)
         assertEquals(135f, Skins.rotation(1f, 0f), 0.001f)

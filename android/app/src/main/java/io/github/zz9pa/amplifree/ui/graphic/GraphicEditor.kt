@@ -366,16 +366,61 @@ private fun BlockPanel(
     onSetEnable: (PresetCodec.Param, Boolean) -> Unit,
     onOpenList: () -> Unit
 ) {
+    if (block.symbol == "Amp" && block.flow == "BritGainJ2000_2") {
+        // This amp is shown with the Germ pedal that drives its front end (a picture only: nothing in it works).
+        val germ = @Composable { m: Modifier -> AccessoryPicture("accessories/germ", stringResource(R.string.graphic_germ_caption), m) }
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth >= 640.dp) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Box(Modifier.weight(1f)) { BlockPanelCore(block, enable, revision, isConnected, paramInfo, style, canPickModel, onPickModel, onSetFloat, onSetBool, onSetEnable, onOpenList) }
+                    germ(Modifier.width(210.dp).padding(8.dp))
+                }
+            } else {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    BlockPanelCore(block, enable, revision, isConnected, paramInfo, style, canPickModel, onPickModel, onSetFloat, onSetBool, onSetEnable, onOpenList)
+                    germ(Modifier.widthIn(max = 230.dp).padding(8.dp))
+                }
+            }
+        }
+    } else {
+        BlockPanelCore(block, enable, revision, isConnected, paramInfo, style, canPickModel, onPickModel, onSetFloat, onSetBool, onSetEnable, onOpenList)
+    }
+}
+
+@Composable
+private fun BlockPanelCore(
+    block: PresetCodec.Block,
+    enable: PresetCodec.Param?,
+    revision: Int,
+    isConnected: Boolean,
+    paramInfo: Map<String, ParamInfo>,
+    style: GearStyle,
+    canPickModel: Boolean,
+    onPickModel: () -> Unit,
+    onSetFloat: (String, String, Float) -> Unit,
+    onSetBool: (String, String, Boolean) -> Unit,
+    onSetEnable: (PresetCodec.Param, Boolean) -> Unit,
+    onOpenList: () -> Unit
+) {
     val floats = block.params.filter { it.isFloat }
     val bools = block.params.filter { it.isBool }
     val hasChoices = block.params.any { it.isInt }
     val pedalShape = ArtKinds.forBlock(block.symbol, block.flow).let { it == "PEDAL" || it == "WAH" }
     val original = Equivalences.original(block.symbol, block.flow)
     val pshape = PedalShapes.forOriginal(original)
-    if (pedalShape && original != null) {
+    val skinKind = ArtKinds.forBlock(block.symbol, block.flow).let { it == "PEDAL" || it == "WAH" || it == "ROTARY" }
+    if (skinKind && original != null) {
         val skin = rememberSkin(original)
         if (skin != null) {
             SkinnedPedal(skin, block, enable, revision, isConnected, paramInfo, style, original, canPickModel, onPickModel, onSetFloat, onSetEnable)
+            return
+        }
+    }
+    if (skinKind && original == null) {
+        // An effect that copies no real equipment: the generic Line 6 pedal, with a plate colour of its own.
+        val skin = rememberGenericSkin(floats.size, (block.flow ?: block.symbol))
+        if (skin != null) {
+            SkinnedPedal(skin, block, enable, revision, isConnected, paramInfo, style, null, canPickModel, onPickModel, onSetFloat, onSetEnable)
             return
         }
     }

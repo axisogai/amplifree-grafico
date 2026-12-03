@@ -5,42 +5,48 @@
    "cy": 0.1987,
    "r": 0.05,
    "baked": -3.5,
-   "match": "level|volume|out"
+   "match": "level|volume|out",
+   "strict": false
   },
   {
    "cx": 0.3508,
    "cy": 0.1987,
    "r": 0.05,
    "baked": -4.8,
-   "match": "treble|high"
+   "match": "treble|high",
+   "strict": false
   },
   {
    "cx": 0.5008,
    "cy": 0.1987,
    "r": 0.05,
    "baked": -4.3,
-   "match": "^mid(?!.*(shift|freq))|middle"
+   "match": "^mid(?!.*(shift|freq))|middle",
+   "strict": false
   },
   {
    "cx": 0.6517,
    "cy": 0.1987,
    "r": 0.05,
    "baked": -3.6,
-   "match": "bass|low"
+   "match": "bass|low",
+   "strict": false
   },
   {
    "cx": 0.8025,
    "cy": 0.1987,
    "r": 0.05,
    "baked": -4.1,
-   "match": "drive|gain|dist"
+   "match": "drive|gain|dist",
+   "strict": false
   },
   {
    "cx": 0.5783,
    "cy": 0.3694,
    "r": 0.055,
    "baked": -9.6,
-   "match": "shift|freq|midfreq"
+   "match": "shift|freq|midfreq",
+   "strict": false
   }
  ],
  "toggle": {
@@ -57,6 +63,28 @@
    "color": "#FF3030",
    "follows": true,
    "draw": false
+  }
+ ],
+ "dead": [
+  {
+   "cx": 0.3767,
+   "cy": 0.4018,
+   "r": 0.0183
+  },
+  {
+   "cx": 0.3767,
+   "cy": 0.5212,
+   "r": 0.0183
+  },
+  {
+   "cx": 0.2117,
+   "cy": 0.5212,
+   "r": 0.0183
+  },
+  {
+   "cx": 0.6808,
+   "cy": 0.3638,
+   "r": 0.0167
   }
  ]
 }

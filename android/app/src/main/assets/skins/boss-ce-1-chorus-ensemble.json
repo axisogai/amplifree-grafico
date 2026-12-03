@@ -5,28 +5,32 @@
    "cy": 0.2712,
    "r": 0.0933,
    "baked": 66.0,
-   "match": "level|volume|mix"
+   "match": "level|volume|mix",
+   "strict": false
   },
   {
    "cx": 0.4017,
    "cy": 0.2712,
    "r": 0.0933,
    "baked": 139.0,
-   "match": "intensity|chorus"
+   "match": "intensity|chorus",
+   "strict": false
   },
   {
    "cx": 0.6083,
    "cy": 0.2712,
    "r": 0.0933,
    "baked": 63.0,
-   "match": "depth"
+   "match": "depth",
+   "strict": false
   },
   {
    "cx": 0.8133,
    "cy": 0.2712,
    "r": 0.0933,
    "baked": 141.0,
-   "match": "rate|speed"
+   "match": "rate|speed",
+   "strict": false
   }
  ],
  "toggle": {
@@ -43,6 +47,18 @@
    "color": "#FF3030",
    "follows": true,
    "draw": false
+  }
+ ],
+ "dead": [
+  {
+   "cx": 0.8225,
+   "cy": 0.8449,
+   "r": 0.05
+  },
+  {
+   "cx": 0.2975,
+   "cy": 0.433,
+   "r": 0.02
   }
  ]
 }

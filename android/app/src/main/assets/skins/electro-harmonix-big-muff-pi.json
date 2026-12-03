@@ -5,21 +5,24 @@
    "cy": 0.2125,
    "r": 0.0804,
    "baked": -0.3,
-   "match": "volume|level"
+   "match": "volume|level",
+   "strict": false
   },
   {
    "cx": 0.5033,
    "cy": 0.2075,
    "r": 0.0804,
    "baked": -0.2,
-   "match": "tone"
+   "match": "tone",
+   "strict": false
   },
   {
    "cx": 0.779,
    "cy": 0.2067,
    "r": 0.0804,
    "baked": -0.8,
-   "match": "sustain|drive|gain"
+   "match": "sustain|drive|gain",
+   "strict": false
   }
  ],
  "toggle": {
@@ -37,5 +40,6 @@
    "follows": true,
    "draw": false
   }
- ]
+ ],
+ "dead": []
 }

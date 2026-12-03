@@ -1,0 +1,45 @@
+{
+ "knobs": [
+  {
+   "cx": 0.3471,
+   "cy": 0.6567,
+   "r": 0.0402,
+   "baked": 0.0,
+   "match": "mic|volume|level",
+   "strict": false
+  },
+  {
+   "cx": 0.4922,
+   "cy": 0.6567,
+   "r": 0.0402,
+   "baked": 0.0,
+   "match": "repeat|feedback|regen|sustain",
+   "strict": false
+  },
+  {
+   "cx": 0.6473,
+   "cy": 0.6567,
+   "r": 0.0402,
+   "baked": 0.0,
+   "match": "echo|mix|volume|level",
+   "strict": false
+  }
+ ],
+ "toggle": {
+  "x": 0.106,
+  "y": 0.3083,
+  "w": 0.7924,
+  "h": 0.2917
+ },
+ "leds": [
+  {
+   "cx": 0.4308,
+   "cy": 0.6583,
+   "r": 0.0145,
+   "color": "#FFC15A",
+   "follows": true,
+   "draw": false
+  }
+ ],
+ "dead": []
+}
