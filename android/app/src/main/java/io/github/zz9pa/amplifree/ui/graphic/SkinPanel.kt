@@ -13,6 +13,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -58,7 +60,12 @@ internal fun rememberSkin(original: String?): LoadedSkin? {
                     k.getDouble("baked").toFloat(), Regex(k.getString("match"), RegexOption.IGNORE_CASE))
             }
             val t = j.optJSONObject("toggle")?.let { SkinRect(it.getDouble("x").toFloat(), it.getDouble("y").toFloat(), it.getDouble("w").toFloat(), it.getDouble("h").toFloat()) }
-            val l = j.optJSONObject("led")?.let { SkinLed(it.getDouble("cx").toFloat(), it.getDouble("cy").toFloat(), it.getDouble("r").toFloat()) }
+            val ls = j.optJSONArray("leds")
+            val l = (0 until (ls?.length() ?: 0)).map {
+                val o = ls!!.getJSONObject(it)
+                SkinLed(o.getDouble("cx").toFloat(), o.getDouble("cy").toFloat(), o.getDouble("r").toFloat(),
+                    android.graphics.Color.parseColor(o.getString("color")), o.optBoolean("follows", true), o.optBoolean("draw", false))
+            }
             LoadedSkin(bmp.asImageBitmap(), SkinSpec(knobs, t, l))
         }.getOrNull()
     }
@@ -122,6 +129,28 @@ internal fun SkinnedPedal(
             Canvas(Modifier.matchParentSize()) {
                 drawImage(skin.image, dstSize = IntSize(size.width.toInt(), size.height.toInt()))
                 if (!on) drawRect(Color.Black.copy(alpha = 0.45f))
+                for (l in spec.leds) {
+                    val c = Offset(l.cx * size.width, l.cy * size.height)
+                    val r = l.r * size.width
+                    val col = Color(l.color)
+                    val lit = on || !l.follows
+                    if (l.draw) {
+                        drawCircle(Color(0xFF15161A), r * 1.5f, c)
+                        drawCircle(Color(0xFF9A9CA4), r * 1.5f, c, style = androidx.compose.ui.graphics.drawscope.Stroke(r * 0.3f))
+                    }
+                    if (lit) {
+                        // Glow: the colour added over the picture, strongest at the lamp.
+                        drawCircle(
+                            Brush.radialGradient(listOf(col.copy(alpha = 0.9f), col.copy(alpha = 0.3f), Color.Transparent), center = c, radius = r * 3.8f),
+                            radius = r * 3.8f, center = c, blendMode = BlendMode.Plus
+                        )
+                        drawCircle(col, r, c)
+                        drawCircle(Color.White.copy(alpha = 0.85f), r * 0.4f, c)
+                    } else {
+                        // Lamp off: cover the lit lamp of the picture with a dark version of its colour.
+                        drawCircle(androidx.compose.ui.graphics.lerp(col, Color.Black, 0.82f), r * 1.05f, c)
+                    }
+                }
             }
             // Whole-pedal / footswitch area turns the effect on and off.
             spec.toggle?.let { t ->

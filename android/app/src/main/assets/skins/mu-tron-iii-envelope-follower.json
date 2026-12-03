@@ -1,0 +1,41 @@
+{
+ "knobs": [
+  {
+   "cx": 0.3538,
+   "cy": 0.1417,
+   "r": 0.0614,
+   "baked": -23.0,
+   "match": "mode|filter"
+  },
+  {
+   "cx": 0.3549,
+   "cy": 0.3225,
+   "r": 0.0614,
+   "baked": 30.5,
+   "match": "peak|resonance|q"
+  },
+  {
+   "cx": 0.3538,
+   "cy": 0.5058,
+   "r": 0.0614,
+   "baked": -29.3,
+   "match": "depth|sens|sensitivity"
+  }
+ ],
+ "toggle": {
+  "x": 0.1451,
+  "y": 0.625,
+  "w": 0.7143,
+  "h": 0.3333
+ },
+ "leds": [
+  {
+   "cx": 0.5335,
+   "cy": 0.2567,
+   "r": 0.0156,
+   "color": "#FF3030",
+   "follows": true,
+   "draw": false
+  }
+ ]
+}
