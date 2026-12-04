@@ -27,24 +27,25 @@ internal object GearPictures {
         "TweedBMan" to "Fender - 1959 Bassman"
     )
 
-    /** Asset path of the picture for [model] in [block], or null when there is none listed. */
-    fun path(block: String, model: String?): String? {
-        if (model == null) return null
-        val original = when {
-            block == "Amp" -> AMP_PICTURE[model]
-            block == "StudioCab" || block == "LiveCab" -> Equivalences.original(block, model)
-            else -> null
-        } ?: return null
-        return "gear/" + Skins.slug(original) + ".webp"
+    /** Asset paths to try, best first, for [model] in [block]: the amp's own picture, then the one of a matching cabinet. */
+    fun paths(block: String, model: String?): List<String> {
+        if (model == null) return emptyList()
+        fun asset(original: String) = "gear/" + Skins.slug(original) + ".webp"
+        return when (block) {
+            "Amp" -> listOfNotNull(Equivalences.original(block, model), AMP_PICTURE[model]).map(::asset)
+            "StudioCab", "LiveCab" -> listOfNotNull(Equivalences.original(block, model)).map(::asset)
+            else -> emptyList()
+        }
     }
 }
 
-/** The picture at [path], or null when there is no such asset. */
+/** The first of [paths] that exists as an asset, or null when none does. */
 @Composable
-internal fun rememberGearImage(path: String?): ImageBitmap? {
+internal fun rememberGearImage(paths: List<String>): ImageBitmap? {
     val ctx = LocalContext.current
-    return remember(path) {
-        if (path == null) null
-        else runCatching { ctx.assets.open(path).use { BitmapFactory.decodeStream(it) }?.asImageBitmap() }.getOrNull()
+    return remember(paths) {
+        paths.firstNotNullOfOrNull { path ->
+            runCatching { ctx.assets.open(path).use { BitmapFactory.decodeStream(it) }?.asImageBitmap() }.getOrNull()
+        }
     }
 }

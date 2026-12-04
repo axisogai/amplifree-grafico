@@ -468,7 +468,7 @@ private fun BlockPanelCore(
         }
         val body: @Composable ColumnScope.() -> Unit = {
             ArtKinds.forBlock(block.symbol, block.flow)?.takeIf { !isPedal }?.let { kind ->
-                val picture = rememberGearImage(GearPictures.path(block.symbol, block.flow))
+                val picture = rememberGearImage(GearPictures.paths(block.symbol, block.flow))
                 if (picture != null) {
                     androidx.compose.foundation.Image(
                         picture, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
