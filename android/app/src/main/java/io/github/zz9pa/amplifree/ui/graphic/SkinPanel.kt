@@ -216,7 +216,11 @@ internal fun SkinnedPedal(
                     val nameStyle = androidx.compose.ui.text.TextStyle(color = Color(0xFF15171A), fontSize = (size.width / 13f).toSp(), fontWeight = FontWeight.Bold, fontFamily = io.github.zz9pa.amplifree.ui.theme.BarlowCondensed)
                     val nl = measurer.measure(title, nameStyle, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         constraints = androidx.compose.ui.unit.Constraints(maxWidth = (size.width * 0.52f).toInt().coerceAtLeast(1)))
-                    drawText(nl, topLeft = Offset(size.width * 0.506f - nl.size.width / 2f, size.height * (1050f / 2268f) - nl.size.height / 2f))
+                    // Vertically centred in the free band of the plate, between the lowest knob label and the plate's lower edge.
+                    val knobsBottom = spec.knobs.maxOfOrNull { it.cy * size.height + it.r * size.width + size.width / 27f * 1.8f } ?: (size.height * 0.2f)
+                    val plateBottom = size.height * (1100f / 2268f)
+                    val nameY = ((knobsBottom + plateBottom) / 2f).coerceIn(nl.size.height / 2f, plateBottom - nl.size.height / 2f)
+                    drawText(nl, topLeft = Offset(size.width * 0.506f - nl.size.width / 2f, nameY - nl.size.height / 2f))
                     spec.knobs.forEachIndexed { k, sk ->
                         val pi = assign[k] ?: return@forEachIndexed
                         val tl = measurer.measure(floats[pi].name.removeSuffix("State"), st, maxLines = 1,
