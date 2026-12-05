@@ -6,9 +6,16 @@ package io.github.zz9pa.amplifree.ui.graphic
  * Handbook; the pack years are not confirmed, and a model marked "probably" was in no pack found.
  */
 internal object Line6Origins {
-    class Origin(val picture: String, val label: String)
+    class Origin(val picture: String, val label: String) {
+        /** The picture, then the POD XT photo when the first one is not in the app yet. */
+        fun paths(): List<String> = listOf("gear/$picture.webp", "gear/$XT.webp")
+    }
+
+    /** Amps whose own picture is the photo of their Line 6 product, even when they also copy a real amp. */
+    val PICTURE_IS_ORIGIN = setOf("Line6Boutique1", "Line6ChemicalX", "Line6Insane", "Line6JTS_45", "Line6Mood", "Line6AcousticAmp2", "Line6SpinalPuppet")
 
     private const val XT = "pod-xt"
+    private const val VT = "vetta"
     private const val P2 = "pod-2-0"
     private const val VETTA = "Vetta / POD XT (original model set)"
     private const val MS = "POD XT, Metal Shop pack"
@@ -22,12 +29,12 @@ internal object Line6Origins {
 
     private val AMPS = mapOf(
         "Line6Argo" to o(XT, PP), "Line6Bayou" to o(XT, CC), "Line6BigBottom" to o(XT, MS),
-        "Line6Boutique1" to o(P2, POD20), "Line6ChemicalX" to o(XT, VETTA), "Line6ChnkChnk" to o(XT, MS),
-        "Line6Crunch" to o(XT, CC), "Line6Fuzz" to o(XT, MS), "Line6Insane" to o(XT, VETTA),
-        "Line6JTS_45" to o(XT, VETTA), "Line6Lunatic" to o(XT, PP), "Line6ModernHiGain" to o(P2, POD20),
-        "Line6Mood" to o(XT, VETTA), "Line6Octone" to o(XT, MS), "Line6AcousticAmp2" to o(XT, VETTA),
+        "Line6Boutique1" to o(P2, POD20), "Line6ChemicalX" to o(VT, VETTA), "Line6ChnkChnk" to o(XT, MS),
+        "Line6Crunch" to o(XT, CC), "Line6Fuzz" to o(XT, MS), "Line6Insane" to o(VT, VETTA),
+        "Line6JTS_45" to o(VT, VETTA), "Line6Lunatic" to o(XT, PP), "Line6ModernHiGain" to o(P2, POD20),
+        "Line6Mood" to o(VT, VETTA), "Line6Octone" to o(XT, MS), "Line6AcousticAmp2" to o(VT, VETTA),
         "Line6Purge" to o(XT, CC), "Line6Smash" to o(XT, MS), "Line6Sparkle" to o(XT, CC),
-        "Line6SparkleClean" to o(XT, MS), "Line6SpinalPuppet" to o(XT, VETTA), "Line6SuperClean" to o(XT, CC),
+        "Line6SparkleClean" to o(XT, MS), "Line6SpinalPuppet" to o(VT, VETTA), "Line6SuperClean" to o(XT, CC),
         "Line6SuperSparkle" to o(XT, CC), "Line6Throttle" to o(XT, MS), "Line6Twang" to o(XT, CC),
         "Line6VariaxAcoustic" to o(XT, PP)
     )

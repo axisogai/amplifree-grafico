@@ -393,8 +393,8 @@ private fun BlockPanel(
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 BlockPanelCore(block, enable, revision, isConnected, paramInfo, style, canPickModel, onPickModel, onStepModel, onSetFloat, onSetBool, onSetEnable, onOpenList)
                 // The Line 6 product this model first appeared in (an amp without real equivalent already shows it as its picture).
-                val ownPicture = (block.symbol == "Amp" && Equivalences.original(block.symbol, block.flow) == null) || podPhotoOrigin(block) != null
-                val pic = if (ownPicture) null else rememberGearImage(listOf("gear/" + origin.picture + ".webp"))
+                val ownPicture = (block.symbol == "Amp" && (Equivalences.original(block.symbol, block.flow) == null || (block.flow?.let { it in Line6Origins.PICTURE_IS_ORIGIN } == true))) || podPhotoOrigin(block) != null
+                val pic = if (ownPicture) null else rememberGearImage(origin.paths())
                 if (pic != null) androidx.compose.foundation.Image(
                     pic, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                     modifier = Modifier.widthIn(max = 260.dp).padding(top = 8.dp).testTag("origin_picture")
@@ -519,7 +519,7 @@ private fun BlockPanelCore(
         val body: @Composable ColumnScope.() -> Unit = {
             ArtKinds.forBlock(block.symbol, block.flow)?.takeIf { !isPedal }?.let { kind ->
                 val picture = rememberGearImage(
-                    if (podOrigin != null) listOf("gear/" + podOrigin.picture + ".webp") else GearPictures.paths(block.symbol, block.flow)
+                    if (podOrigin != null) podOrigin.paths() else GearPictures.paths(block.symbol, block.flow)
                 )
                 if (picture != null) {
                     androidx.compose.foundation.Image(
