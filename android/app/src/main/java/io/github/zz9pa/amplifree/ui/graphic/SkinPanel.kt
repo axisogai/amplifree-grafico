@@ -56,7 +56,10 @@ internal class LoadedSkin(
 
 /** Reads assets/skins/<slug>.png and .json, or null when the original has no skin. */
 @Composable
-internal fun rememberSkin(original: String?): LoadedSkin? = rememberSkinAsset(original?.let { "skins/" + Skins.slug(it) })
+internal fun rememberSkin(original: String?): LoadedSkin? = rememberSkinAsset(original?.let { "skins/" + (SKIN_ALIAS[it] ?: Skins.slug(it)) })
+
+/** Originals that share another one's picture: the Chrome wah wears the Chrome Custom skin. */
+private val SKIN_ALIAS = mapOf("Vox - V847 (reissue of 1967 Vox V846)" to "vox-modded-v847")
 
 /** Reads assets/<path>.png and <path>.json (the picture and where its controls are), or null when missing. */
 @Composable
