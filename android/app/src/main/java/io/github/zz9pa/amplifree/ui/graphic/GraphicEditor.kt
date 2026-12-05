@@ -393,7 +393,7 @@ private fun BlockPanel(
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 BlockPanelCore(block, enable, revision, isConnected, paramInfo, style, canPickModel, onPickModel, onStepModel, onSetFloat, onSetBool, onSetEnable, onOpenList)
                 // The Line 6 product this model first appeared in (an amp without real equivalent already shows it as its picture).
-                val ownPicture = block.symbol == "Amp" && Equivalences.original(block.symbol, block.flow) == null
+                val ownPicture = (block.symbol == "Amp" && Equivalences.original(block.symbol, block.flow) == null) || podPhotoOrigin(block) != null
                 val pic = if (ownPicture) null else rememberGearImage(listOf("gear/" + origin.picture + ".webp"))
                 if (pic != null) androidx.compose.foundation.Image(
                     pic, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
@@ -407,6 +407,15 @@ private fun BlockPanel(
             }
         }
     }
+}
+
+/** The POD origin whose photo takes the place of the generic pedal drawing; null when the block keeps its own skin (EQ keeps its faders). */
+private fun podPhotoOrigin(block: PresetCodec.Block): Line6Origins.Origin? {
+    if (Equivalences.original(block.symbol, block.flow) != null) return null
+    if (block.symbol == "PostEQ" || block.flow == "L6BoostPlusEQ") return null
+    val kind = ArtKinds.forBlock(block.symbol, block.flow)
+    if (kind != "PEDAL" && kind != "WAH") return null
+    return Line6Origins.of(block.symbol, block.flow)
 }
 
 /** One block's panel, shown by the catalog: nothing is sent anywhere and its values live only in memory. */
@@ -446,7 +455,9 @@ private fun BlockPanelCore(
     val floats = block.params.filter { it.isFloat }
     val bools = block.params.filter { it.isBool }
     val hasChoices = block.params.any { it.isInt }
-    val pedalShape = ArtKinds.forBlock(block.symbol, block.flow).let { it == "PEDAL" || it == "WAH" }
+    // A Line 6 original pedal/wah shows the photo of the POD it first appeared in, with its controls below (like an amp).
+    val podOrigin = podPhotoOrigin(block)
+    val pedalShape = podOrigin == null && ArtKinds.forBlock(block.symbol, block.flow).let { it == "PEDAL" || it == "WAH" }
     val original = Equivalences.original(block.symbol, block.flow)
     val pshape = PedalShapes.forOriginal(original)
     val skinKind = ArtKinds.forBlock(block.symbol, block.flow).let { it == "PEDAL" || it == "WAH" || it == "ROTARY" }
@@ -459,7 +470,7 @@ private fun BlockPanelCore(
     }
     // An equaliser (the Boost + EQ effect and the EQ block) shows sliders like a graphic equaliser instead of knobs.
     val isEq = block.symbol == "PostEQ" || block.flow == "L6BoostPlusEQ"
-    if ((skinKind || block.symbol == "PostEQ") && original == null) {
+    if ((skinKind || block.symbol == "PostEQ") && original == null && podOrigin == null) {
         // An effect that copies no real equipment: the generic Line 6 pedal, with a plate colour of its own.
         val skin = rememberGenericSkin(if (isEq) 0 else floats.size, (block.flow ?: block.symbol))
         if (skin != null) {
@@ -482,7 +493,7 @@ private fun BlockPanelCore(
         val screwFace = Color(0xFFB8B8C0)
         val isAmp = block.symbol == "Amp"
         val artKind = ArtKinds.forBlock(block.symbol, block.flow)
-        val isPedal = artKind == "PEDAL" || artKind == "WAH"
+        val isPedal = podOrigin == null && (artKind == "PEDAL" || artKind == "WAH")
         // Four screws in the corners of a pedal or rack body (an amp shows its screws on the cloth frame instead).
         val screws = Modifier.drawBehind {
             val inset = 11.dp.toPx()
@@ -507,7 +518,9 @@ private fun BlockPanelCore(
         }
         val body: @Composable ColumnScope.() -> Unit = {
             ArtKinds.forBlock(block.symbol, block.flow)?.takeIf { !isPedal }?.let { kind ->
-                val picture = rememberGearImage(GearPictures.paths(block.symbol, block.flow))
+                val picture = rememberGearImage(
+                    if (podOrigin != null) listOf("gear/" + podOrigin.picture + ".webp") else GearPictures.paths(block.symbol, block.flow)
+                )
                 if (picture != null) {
                     androidx.compose.foundation.Image(
                         picture, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
