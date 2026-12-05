@@ -16,6 +16,20 @@ internal object GenericPedal {
     const val W = 1220f
     const val H = 2268f
     const val MAX_KNOBS = 9
+    const val MAX_FADERS = 10
+    const val FADER_TOP = 450f
+    const val FADER_BOTTOM = 960f
+
+    /** One slider of a graphic equaliser: centre x, lane width and the spacing to its neighbour, in picture pixels. */
+    class Fader(val cx: Float, val lane: Float, val step: Float)
+
+    /** Slider positions for [n] bands, spread evenly over the label plate. */
+    fun faderLayout(n: Int): List<Fader> {
+        if (n <= 0) return emptyList()
+        val left = 175f; val right = 1045f
+        val step = (right - left) / n
+        return (0 until n).map { Fader(left + step * (it + 0.5f), minOf(step * 0.8f, 120f), step) }
+    }
 
     /** Knob centres and radii (pixels of the 1220 x 2268 picture) for [n] knobs on the label plate. */
     fun layout(n: Int): List<Triple<Float, Float, Float>> = when {

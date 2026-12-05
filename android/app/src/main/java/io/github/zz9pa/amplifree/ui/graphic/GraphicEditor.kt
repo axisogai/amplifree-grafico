@@ -420,11 +420,13 @@ private fun BlockPanelCore(
             return
         }
     }
-    if (skinKind && original == null) {
+    // An equaliser (the Boost + EQ effect and the EQ block) shows sliders like a graphic equaliser instead of knobs.
+    val isEq = block.symbol == "PostEQ" || block.flow == "L6BoostPlusEQ"
+    if ((skinKind || block.symbol == "PostEQ") && original == null) {
         // An effect that copies no real equipment: the generic Line 6 pedal, with a plate colour of its own.
-        val skin = rememberGenericSkin(floats.size, (block.flow ?: block.symbol))
+        val skin = rememberGenericSkin(if (isEq) 0 else floats.size, (block.flow ?: block.symbol))
         if (skin != null) {
-            SkinnedPedal(skin, block, enable, revision, isConnected, paramInfo, style, null, canPickModel, onPickModel, onStepModel, onSetFloat, onSetEnable)
+            SkinnedPedal(skin, block, enable, revision, isConnected, paramInfo, style, null, canPickModel, onPickModel, onStepModel, onSetFloat, onSetEnable, graphicEq = isEq)
             return
         }
     }

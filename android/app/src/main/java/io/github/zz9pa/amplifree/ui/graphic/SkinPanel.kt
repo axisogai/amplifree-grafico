@@ -167,14 +167,16 @@ internal fun SkinnedPedal(
     onPickModel: () -> Unit,
     onStepModel: (Int) -> Unit,
     onSetFloat: (String, String, Float) -> Unit,
-    onSetEnable: (PresetCodec.Param, Boolean) -> Unit
+    onSetEnable: (PresetCodec.Param, Boolean) -> Unit,
+    graphicEq: Boolean = false
 ) {
     val floats = block.params.filter { it.isFloat }
     val spec = skin.spec
     val assign = remember(block.symbol, block.flow, floats.map { it.name }) {
         Skins.assign(spec.knobs.map { it.match }, floats.map { it.name }, spec.knobs.map { it.strict })
     }
-    val extra = floats.filterIndexed { i, _ -> i !in assign.filterNotNull() }
+    val faderParams = if (graphicEq) floats.take(GenericPedal.MAX_FADERS) else emptyList()
+    val extra = if (graphicEq) floats.drop(GenericPedal.MAX_FADERS) else floats.filterIndexed { i, _ -> i !in assign.filterNotNull() }
     var on by rememberSaveable(block.symbol, revision) { mutableStateOf(enable?.record?.asBool ?: true) }
     val uriHandler = LocalUriHandler.current
     val title = block.flow?.let { ModelNames.name(it) } ?: BlockInfo.caption(block.symbol)
@@ -219,8 +221,15 @@ internal fun SkinnedPedal(
                     // Vertically centred in the free band of the plate, between the lowest knob label and the plate's lower edge.
                     val knobsBottom = spec.knobs.maxOfOrNull { it.cy * size.height + it.r * size.width + size.width / 27f * 1.8f } ?: (size.height * 0.2f)
                     val plateBottom = size.height * (1100f / 2268f)
-                    val nameY = ((knobsBottom + plateBottom) / 2f).coerceIn(nl.size.height / 2f, plateBottom - nl.size.height / 2f)
+                    val nameY = if (graphicEq) size.height * (330f / 2268f) else ((knobsBottom + plateBottom) / 2f).coerceIn(nl.size.height / 2f, plateBottom - nl.size.height / 2f)
                     drawText(nl, topLeft = Offset(size.width * 0.506f - nl.size.width / 2f, nameY - nl.size.height / 2f))
+                    val fl = GenericPedal.faderLayout(faderParams.size)
+                    val fst = androidx.compose.ui.text.TextStyle(color = Color(0xFF15171A), fontSize = (size.width / (if (faderParams.size > 6) 34f else 28f)).toSp(), fontWeight = FontWeight.SemiBold, fontFamily = io.github.zz9pa.amplifree.ui.theme.BarlowCondensed)
+                    faderParams.forEachIndexed { i, fp ->
+                        val tl = measurer.measure(fp.name.removeSuffix("State"), fst, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            constraints = androidx.compose.ui.unit.Constraints(maxWidth = (fl[i].step * size.width / GenericPedal.W * 0.98f).toInt().coerceAtLeast(1)))
+                        drawText(tl, topLeft = Offset(fl[i].cx / GenericPedal.W * size.width - tl.size.width / 2f, GenericPedal.FADER_BOTTOM / GenericPedal.H * size.height + 8f))
+                    }
                     spec.knobs.forEachIndexed { k, sk ->
                         val pi = assign[k] ?: return@forEachIndexed
                         val tl = measurer.measure(floats[pi].name.removeSuffix("State"), st, maxLines = 1,
@@ -245,6 +254,10 @@ internal fun SkinnedPedal(
                             .testTag("skin_toggle")
                     )
                 }
+            }
+            if (box.width > 0 && graphicEq) {
+                val fl = GenericPedal.faderLayout(faderParams.size)
+                faderParams.forEachIndexed { i, fp -> EqFader(fl[i], fp, box, block, revision, isConnected, paramInfo, onSetFloat) }
             }
             if (box.width > 0) spec.knobs.forEachIndexed { k, sk ->
                 val pi = assign[k] ?: return@forEachIndexed
@@ -368,5 +381,75 @@ private fun SkinKnobView(
                 )
             }
         }
+    }
+}
+
+
+/** One slider of a graphic equaliser: a slot with a silver cap; touching or dragging puts the cap where the finger is. */
+@Composable
+private fun EqFader(
+    f: GenericPedal.Fader, p: PresetCodec.Param, box: IntSize, block: PresetCodec.Block,
+    revision: Int, isConnected: Boolean, paramInfo: Map<String, ParamInfo>, onSetFloat: (String, String, Float) -> Unit
+) {
+    val v0 = p.record.asFloat
+    val range = paramInfo[(block.flow ?: block.symbol) + "." + p.name]?.sliderRange(v0) ?: (0f..1f)
+    var shown by remember(block.symbol, p.name, revision) { mutableFloatStateOf(v0) }
+    val latest by rememberUpdatedState(shown)
+    val d = LocalDensity.current
+    val sx = box.width / GenericPedal.W
+    val sy = box.height / GenericPedal.H
+    val wPx = f.lane * sx
+    val hPx = (GenericPedal.FADER_BOTTOM - GenericPedal.FADER_TOP) * sy
+    val name = p.name.removeSuffix("State")
+    val span = range.endInclusive - range.start
+    val frac = if (span > 0f) ((shown - range.start) / span).coerceIn(0f, 1f) else 0f
+    val capH = hPx * 0.1f
+    fun valueAt(y: Float): Float {
+        val t = 1f - ((y - capH / 2f) / (hPx - capH)).coerceIn(0f, 1f)
+        return range.start + t * span
+    }
+    Canvas(
+        Modifier
+            .offset { androidx.compose.ui.unit.IntOffset(((f.cx - f.lane / 2f) * sx).toInt(), (GenericPedal.FADER_TOP * sy).toInt()) }
+            .size(with(d) { wPx.toDp() }, with(d) { hPx.toDp() })
+            .semantics {
+                contentDescription = name
+                stateDescription = scaleDisplay(frac)
+                role = Role.Button
+                progressBarRangeInfo = ProgressBarRangeInfo(shown, range)
+                if (isConnected) setProgress { t ->
+                    val v = t.coerceIn(range.start, range.endInclusive)
+                    shown = v; p.record.setFloat(v); onSetFloat(block.symbol, p.name, v); true
+                }
+            }
+            .testTag("fader_$name")
+            .pointerInput(isConnected, range) {
+                if (!isConnected) return@pointerInput
+                detectVerticalDragGestures(
+                    onDragStart = { o -> shown = valueAt(o.y) },
+                    onDragEnd = { p.record.setFloat(latest); onSetFloat(block.symbol, p.name, latest) },
+                    onDragCancel = { p.record.setFloat(latest); onSetFloat(block.symbol, p.name, latest) }
+                ) { change, _ -> change.consume(); shown = valueAt(change.position.y) }
+            }
+    ) {
+        val slotW = size.width * 0.14f
+        val slotX = (size.width - slotW) / 2f
+        val dark = Color(0xFF15171A)
+        // Scale ticks, then the slot.
+        for (i in 0..10) {
+            val y = capH / 2f + (size.height - capH) * i / 10f
+            val len = if (i == 5) size.width * 0.5f else size.width * 0.28f
+            drawLine(dark.copy(alpha = 0.55f), Offset((size.width - len) / 2f, y), Offset((size.width + len) / 2f, y), 1.5f)
+        }
+        drawRoundRect(dark, Offset(slotX, 0f), androidx.compose.ui.geometry.Size(slotW, size.height), androidx.compose.ui.geometry.CornerRadius(slotW / 2f))
+        // The cap.
+        val cy = capH / 2f + (size.height - capH) * (1f - frac)
+        val capTop = cy - capH / 2f
+        drawRoundRect(Color.Black.copy(alpha = 0.45f), Offset(size.width * 0.06f, capTop + 3f), androidx.compose.ui.geometry.Size(size.width * 0.88f, capH), androidx.compose.ui.geometry.CornerRadius(6f))
+        drawRoundRect(
+            Brush.verticalGradient(listOf(Color(0xFFF4F5F7), Color(0xFFB9BDC4), Color(0xFFE6E8EB)), startY = capTop, endY = capTop + capH),
+            Offset(size.width * 0.06f, capTop), androidx.compose.ui.geometry.Size(size.width * 0.88f, capH), androidx.compose.ui.geometry.CornerRadius(6f)
+        )
+        drawLine(dark, Offset(size.width * 0.14f, cy), Offset(size.width * 0.86f, cy), 3f, StrokeCap.Round)
     }
 }
