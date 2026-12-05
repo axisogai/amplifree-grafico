@@ -386,7 +386,26 @@ private fun BlockPanel(
             }
         }
     } else {
-        BlockPanelCore(block, enable, revision, isConnected, paramInfo, style, canPickModel, onPickModel, onStepModel, onSetFloat, onSetBool, onSetEnable, onOpenList)
+        val origin = Line6Origins.of(block.symbol, block.flow)
+        if (origin == null) {
+            BlockPanelCore(block, enable, revision, isConnected, paramInfo, style, canPickModel, onPickModel, onStepModel, onSetFloat, onSetBool, onSetEnable, onOpenList)
+        } else {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                BlockPanelCore(block, enable, revision, isConnected, paramInfo, style, canPickModel, onPickModel, onStepModel, onSetFloat, onSetBool, onSetEnable, onOpenList)
+                // The Line 6 product this model first appeared in (an amp without real equivalent already shows it as its picture).
+                val ownPicture = block.symbol == "Amp" && Equivalences.original(block.symbol, block.flow) == null
+                val pic = if (ownPicture) null else rememberGearImage(listOf("gear/" + origin.picture + ".webp"))
+                if (pic != null) androidx.compose.foundation.Image(
+                    pic, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    modifier = Modifier.widthIn(max = 260.dp).padding(top = 8.dp).testTag("origin_picture")
+                )
+                Text(
+                    stringResource(R.string.graphic_first_seen, origin.label), color = Color(GearStyle.DEFAULT.label).copy(alpha = 0.8f),
+                    fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).testTag("origin_caption")
+                )
+            }
+        }
     }
 }
 
