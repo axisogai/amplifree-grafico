@@ -140,6 +140,8 @@ fun SignalChainEditorScreen(
     onOpenPresets: () -> Unit,
     onReload: () -> Unit,
     onConnect: () -> Unit = {},
+    /** Opens the catalog of every model (works without an amp). */
+    onBrowseCatalog: (() -> Unit)? = null,
     dirty: Boolean = false,
     saveStatus: String? = null,
     canUndo: Boolean = false,
@@ -171,7 +173,7 @@ fun SignalChainEditorScreen(
     var askAi by rememberSaveable { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf<String?>(null) }
     if (preset == null) {
-        EmptyEditor(link, status, onOpenPresets, onConnect, modifier)
+        EmptyEditor(link, status, onOpenPresets, onConnect, onBrowseCatalog, modifier)
         return
     }
 
@@ -783,8 +785,10 @@ private fun EmptyEditor(
     status: FriendlyStatus,
     onOpenPresets: () -> Unit,
     onConnect: () -> Unit,
+    onBrowse: (() -> Unit)?,
     modifier: Modifier
 ) {
+  Box(Modifier.fillMaxSize()) {
     val base = modifier.background(AmpMetallicDark)
     if (!link.isReady) {
         ConnectPrompt(
@@ -805,6 +809,11 @@ private fun EmptyEditor(
             action = { AmpOutlinedButton(stringResource(R.string.editor_browse_tones), onOpenPresets) }
         )
     }
+    if (onBrowse != null) AmpOutlinedButton(
+        stringResource(R.string.catalog_open), onBrowse,
+        Modifier.align(Alignment.BottomCenter).padding(24.dp).testTag("catalog_open")
+    )
+  }
 }
 
 /**

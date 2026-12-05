@@ -409,6 +409,24 @@ private fun BlockPanel(
     }
 }
 
+/** One block's panel, shown by the catalog: nothing is sent anywhere and its values live only in memory. */
+@Composable
+internal fun CatalogPanel(
+    block: PresetCodec.Block,
+    enable: PresetCodec.Param?,
+    revision: Int,
+    onPickModel: () -> Unit,
+    onStepModel: (Int) -> Unit
+) {
+    BlockPanel(
+        block = block, enable = enable, revision = revision, isConnected = true, paramInfo = emptyMap(),
+        style = ModelLooks.styleFor(block.symbol, block.flow), canPickModel = true,
+        onPickModel = onPickModel, onStepModel = onStepModel,
+        onSetFloat = { _, _, _ -> }, onSetBool = { _, _, _ -> },
+        onSetEnable = { p, v -> p.record.setBool(v) }, onOpenList = {}
+    )
+}
+
 @Composable
 private fun BlockPanelCore(
     block: PresetCodec.Block,

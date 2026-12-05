@@ -188,6 +188,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 var showLibrary by rememberSaveable { mutableStateOf(false) }
+                var showCatalog by rememberSaveable { mutableStateOf(false) }
                 var libraryRev by remember { mutableStateOf(0) }
                 var libraryEntries by remember { mutableStateOf(emptyList<io.github.zz9pa.amplifree.data.ToneLibrary.Entry>()) }
                 androidx.compose.runtime.LaunchedEffect(showLibrary, libraryRev) {
@@ -271,8 +272,10 @@ class MainActivity : ComponentActivity() {
                                 screenStates.SaveableStateProvider(uiState.activeTab) {
                                     when (uiState.activeTab) {
                                         AmplifreeUiState.TAB_EDITOR -> Column(Modifier.fillMaxSize()) {
-                                        if (showingOffline) io.github.zz9pa.amplifree.ui.graphic.OfflineBanner(onConnect = openConnection)
+                                        if (showCatalog) io.github.zz9pa.amplifree.ui.graphic.CatalogScreen(onClose = { showCatalog = false }) else {
+                                        if (showingOffline) io.github.zz9pa.amplifree.ui.graphic.OfflineBanner(onConnect = openConnection, onBrowse = { showCatalog = true })
                                         SignalChainEditorScreen(
+                                            onBrowseCatalog = { showCatalog = true },
                                             preset = if (showingOffline) offlinePreset else livePreset,
                                             revision = presetRevision,
                                             link = link,
@@ -310,6 +313,7 @@ class MainActivity : ComponentActivity() {
                                                 exportLauncher.launch("$base.json")
                                             }
                                         )
+                                        }
                                         }
                                         AmplifreeUiState.TAB_TONES -> ToneBrowserScreen(
                                             ampPresets = ampPresets,

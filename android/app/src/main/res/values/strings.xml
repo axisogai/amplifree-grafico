@@ -197,6 +197,16 @@
     <string name="knob_mode_vertical">Knobs: vertical</string>
     <string name="offline_banner">No connection: showing the last tone read from the amp (view only).</string>
     <string name="offline_connect">Connect</string>
+    <string name="catalog_open">Browse equipment (no amp needed)</string>
+    <string name="catalog_open_short">Browse</string>
+    <string name="catalog_title">Equipment catalog</string>
+    <string name="catalog_close">Back</string>
+    <string name="catalog_amps">Amps</string>
+    <string name="catalog_cabs">Cabinets</string>
+    <string name="catalog_effects">Effects</string>
+    <string name="catalog_reverbs">Reverbs</string>
+    <string name="catalog_wahs">Wahs</string>
+    <string name="catalog_note">Model %1$d of %2$d. Demonstration values: the real parameters and their ranges come from your amp.</string>
     <string name="tuner_hint_up">Tighten the string to raise the pitch</string>
     <string name="tuner_hint_down">Loosen the string to lower the pitch</string>
     <string name="tuner_hint_ok">In tune</string>

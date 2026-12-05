@@ -146,6 +146,9 @@ object Equivalences {
         "4x12Treadplate" to "Mesa/Boogie - 4x12",
     )
 
+    /** The base names of the cabinet models Line 6 lists (a studio model adds a microphone suffix). */
+    fun cabBases(): List<String> = CABS.keys.sorted()
+
     /** The original equipment behind [model] loaded in [block], as "Brand - Model", or null when Line 6 lists none. */
     fun original(block: String, model: String?): String? {
         if (model == null) return null

@@ -20,7 +20,7 @@ import io.github.zz9pa.amplifree.ui.theme.AmpTextSecondary
 
 /** Shown above the editor while it displays the saved copy of the last tone instead of the amp. */
 @Composable
-fun OfflineBanner(onConnect: () -> Unit, modifier: Modifier = Modifier) {
+fun OfflineBanner(onConnect: () -> Unit, modifier: Modifier = Modifier, onBrowse: (() -> Unit)? = null) {
     Row(
         modifier.fillMaxWidth().background(AmpSurface).padding(horizontal = 12.dp, vertical = 8.dp).testTag("offline_banner"),
         verticalAlignment = Alignment.CenterVertically,
@@ -30,6 +30,7 @@ fun OfflineBanner(onConnect: () -> Unit, modifier: Modifier = Modifier) {
             stringResource(R.string.offline_banner), color = AmpTextSecondary, fontSize = 13.sp,
             modifier = Modifier.weight(1f)
         )
+        if (onBrowse != null) AmpOutlinedButton(stringResource(R.string.catalog_open_short), onBrowse)
         AmpOutlinedButton(stringResource(R.string.offline_connect), onConnect)
     }
 }
