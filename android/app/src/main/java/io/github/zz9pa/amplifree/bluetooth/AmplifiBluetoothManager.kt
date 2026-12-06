@@ -657,13 +657,15 @@ class AmplifiBluetoothManager(private val context: Context) {
         Log.i(TAG, "the $name stream is back")
         if (isEditor) {
             subscribed.clear()
-            startSubscribe()
-            readMaster()
+            if (!AmplifiProtocol.HARDWARE_READ_ONLY) {
+                startSubscribe()
+                readMaster()
+            }
         } else {
             // The tone list may have been cut short when the stream closed; finish it.
             val mac = connectedMac()
             if (mac != null && _ampPresets.value.size < _slotCount.value) {
-                sessionScope.launch { scanPresets(mac, _slotCount.value) }
+                if (!AmplifiProtocol.HARDWARE_READ_ONLY) sessionScope.launch { scanPresets(mac, _slotCount.value) }
             }
         }
         return true
@@ -915,14 +917,16 @@ class AmplifiBluetoothManager(private val context: Context) {
         _ready.value = true
         _status.value = "Connected"
         Log.i(TAG, "session ready: $count presets, ${table.size} symbols")
-        sessionScope.launch { readMaster() }
+        if (!AmplifiProtocol.HARDWARE_READ_ONLY) sessionScope.launch { readMaster() }
 
         readLivePreset()
         loadCachedNames(device.macAddress)
         loadCachedModels(device.macAddress)
-        sessionScope.launch {
-            scanPresets(device.macAddress, if (count in 1..1000) count else 100)
-            if (_models.value.isEmpty() || _paramInfo.value.isEmpty()) harvestModels(device.macAddress)
+        if (!AmplifiProtocol.HARDWARE_READ_ONLY) {
+            sessionScope.launch {
+                scanPresets(device.macAddress, if (count in 1..1000) count else 100)
+                if (_models.value.isEmpty() || _paramInfo.value.isEmpty()) harvestModels(device.macAddress)
+            }
         }
         return SessionStart.OK
     }
@@ -984,7 +988,7 @@ class AmplifiBluetoothManager(private val context: Context) {
         }
         _loadedFrom.value = null              // the live tone's origin is unknown from here
         val ok = publish(r.body)
-        if (ok) startSubscribe()
+        if (ok && !AmplifiProtocol.HARDWARE_READ_ONLY) startSubscribe()
         return ok
     }
 
@@ -1017,6 +1021,7 @@ class AmplifiBluetoothManager(private val context: Context) {
     private val scanning = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private suspend fun scanPresets(mac: String, total: Int) {
+        if (AmplifiProtocol.HARDWARE_READ_ONLY) return
         if (!scanning.compareAndSet(false, true)) return          // one scan at a time
         try {
             val known = _ampPresets.value.toMap()
@@ -1115,6 +1120,7 @@ class AmplifiBluetoothManager(private val context: Context) {
     @Volatile private var masterParamId = -1
 
     private suspend fun readMaster() {
+        if (AmplifiProtocol.HARDWARE_READ_ONLY) return
         val table = symbols ?: return
         val ed = editor ?: return
         val pid = table.id("Master") ?: return
@@ -1156,6 +1162,7 @@ class AmplifiBluetoothManager(private val context: Context) {
 
     /** Read every stored tone once and note which model each block has held, and how parameters range. */
     private suspend fun harvestModels(mac: String) {
+        if (AmplifiProtocol.HARDWARE_READ_ONLY) return
         val table = symbols ?: return
         val found = LinkedHashMap<String, MutableSet<String>>()
         val stats = ParamStatsBuilder()
@@ -1714,9 +1721,10 @@ class AmplifiBluetoothManager(private val context: Context) {
     @Volatile private var tunerOps = Channel<Boolean>(Channel.UNLIMITED)
 
     /** Engage the amp's tuner and start receiving its readings. */
-    fun startAmpTuner() { tunerOps.trySend(true) }
+    fun startAmpTuner() { if (!AmplifiProtocol.HARDWARE_READ_ONLY) tunerOps.trySend(true) }
 
     private suspend fun doStartTuner() {
+        if (AmplifiProtocol.HARDWARE_READ_ONLY) return
         val table = symbols; val ed = editor
         if (table == null || ed == null || !_ready.value) return
         val slot = table.id(AmplifiProtocol.SYM_TUNER)
@@ -1737,6 +1745,7 @@ class AmplifiBluetoothManager(private val context: Context) {
 
     /** (Re)subscribe for the tone now live; a newer request replaces one that is still running. */
     private fun startSubscribe() {
+        if (AmplifiProtocol.HARDWARE_READ_ONLY) return
         subscribeJob?.cancel()
         subscribeJob = sessionScope.launch { subscribeToParamEvents() }
     }
@@ -1849,6 +1858,7 @@ class AmplifiBluetoothManager(private val context: Context) {
     }
 
     fun stopAmpTuner() {
+        if (AmplifiProtocol.HARDWARE_READ_ONLY) return
         tunerActive = false
         _ampTunerEngaged.value = false
         _tunerNote.value = null

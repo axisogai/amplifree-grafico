@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.github.zz9pa.amplifree.bluetooth.AmplifiProtocol
 import io.github.zz9pa.amplifree.bluetooth.ToneFile
 import io.github.zz9pa.amplifree.bluetooth.parseToneText
 import io.github.zz9pa.amplifree.ui.AmplifreeUiState
@@ -275,6 +276,7 @@ class MainActivity : ComponentActivity() {
                                         if (showCatalog) io.github.zz9pa.amplifree.ui.graphic.CatalogScreen(onClose = { showCatalog = false }) else {
                                         if (showingOffline) io.github.zz9pa.amplifree.ui.graphic.OfflineBanner(onConnect = openConnection, onBrowse = { showCatalog = true })
                                         SignalChainEditorScreen(
+                                            hardwareReadOnly = AmplifiProtocol.HARDWARE_READ_ONLY,
                                             onBrowseCatalog = { showCatalog = true },
                                             preset = if (showingOffline) offlinePreset else livePreset,
                                             revision = presetRevision,
@@ -322,6 +324,7 @@ class MainActivity : ComponentActivity() {
                                             scanProgress = scanProgress,
                                             status = friendly,
                                             onConnect = openConnection,
+                                            hardwareReadOnly = AmplifiProtocol.HARDWARE_READ_ONLY,
                                             onRescan = { hw.rescanPresets() },
                                             onRename = { i, n -> hw.renameStoredTone(i, n) },
                                             onLoad = { i, n ->
@@ -336,12 +339,13 @@ class MainActivity : ComponentActivity() {
                                             tunerEngine = viewModel.tunerEngine,
                                             link = link,
                                             status = friendly,
-                                            onConnect = openConnection
+                                            onConnect = openConnection,
+                                            hardwareReadOnly = AmplifiProtocol.HARDWARE_READ_ONLY
                                         )
                                     }
                                 }
 
-                                if (showSaveDialog) {
+                                if (showSaveDialog && !AmplifiProtocol.HARDWARE_READ_ONLY) {
                                     SaveToneDialog(
                                         currentName = livePreset?.name.orEmpty(),
                                         suggestedSlot = loadedFrom,
@@ -373,11 +377,22 @@ class MainActivity : ComponentActivity() {
                                         onDismissRequest = { pendingTone = null },
                                         title = { Text(stringResource(R.string.import_title)) },
                                         text = {
-                                            Text(stringResource(if (dirty) R.string.import_body_dirty else R.string.import_body, ok.tone.name))
+                                            Text(stringResource(
+                                                if (AmplifiProtocol.HARDWARE_READ_ONLY) R.string.import_read_only_body
+                                                else if (dirty) R.string.import_body_dirty else R.string.import_body,
+                                                ok.tone.name
+                                            ))
                                         },
                                         confirmButton = {
-                                            TextButton(onClick = { hw.importTone(ok.tone); pendingTone = null }) {
-                                                Text(stringResource(R.string.import_apply), fontWeight = FontWeight.Bold)
+                                            TextButton(onClick = {
+                                                if (AmplifiProtocol.HARDWARE_READ_ONLY) keepInLibrary(pendingTone)
+                                                else hw.importTone(ok.tone)
+                                                pendingTone = null
+                                            }) {
+                                                Text(
+                                                    stringResource(if (AmplifiProtocol.HARDWARE_READ_ONLY) R.string.import_save_local else R.string.import_apply),
+                                                    fontWeight = FontWeight.Bold
+                                                )
                                             }
                                         },
                                         dismissButton = {

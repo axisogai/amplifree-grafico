@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import io.github.zz9pa.amplifree.bluetooth.AmplifiProtocol
 import io.github.zz9pa.amplifree.data.HardwareDevice
 import io.github.zz9pa.amplifree.data.HardwareManager
 import io.github.zz9pa.amplifree.data.TunerEngine
@@ -74,10 +75,13 @@ class AmplifreeViewModel(
     private fun onTunerVisible(visible: Boolean) {
         tunerJob?.cancel()
         tunerEngine.setActive(false)
-        if (!visible) { hardwareManager.stopAmpTuner(); return }
+        if (!visible) { if (!AmplifiProtocol.HARDWARE_READ_ONLY) hardwareManager.stopAmpTuner(); return }
         tunerJob = viewModelScope.launch {
             hardwareManager.ready.collectLatest { ready ->
-                if (!ready) { tunerEngine.setActive(false); return@collectLatest }
+                if (!ready || AmplifiProtocol.HARDWARE_READ_ONLY) {
+                    tunerEngine.setActive(false)
+                    return@collectLatest
+                }
                 hardwareManager.startAmpTuner()
                 tunerEngine.setActive(true)
                 hardwareManager.tunerNote.collect { tunerEngine.publishNote(it) }

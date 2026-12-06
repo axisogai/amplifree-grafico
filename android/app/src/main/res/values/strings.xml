@@ -12,6 +12,12 @@
     <!-- Friendly versions of the connection status messages -->
     <string name="status_not_connected">Not connected to your amp.</string>
     <string name="status_connected">Connected and ready.</string>
+    <string name="hardware_read_only_title">Read-only hardware mode</string>
+    <string name="hardware_read_only_body">This build can read the tone currently active on the amp. Loading saved presets, changing effects or parameters, saving to the amp, renaming presets and the amp tuner are disabled. You can still export tones and manage your phone library.</string>
+    <string name="tones_read_only_note">Read-only mode: cached preset names are shown when available. Loading, renaming and rescanning amp presets are disabled.</string>
+    <string name="tuner_read_only_body">The amp tuner is unavailable in this read-only build. No tuner commands are sent to the amplifier.</string>
+    <string name="import_read_only_body">This build does not apply imported tones to the amplifier. Save this tone to your phone library to keep it.</string>
+    <string name="import_save_local">Save to phone library</string>
     <string name="status_getting_ready">Getting your amp ready…</string>
     <string name="status_reconnecting">Lost the connection to your amp. Reconnecting…</string>
     <string name="status_learning_models">Learning your amp\'s models (%1$d of %2$d)…</string>

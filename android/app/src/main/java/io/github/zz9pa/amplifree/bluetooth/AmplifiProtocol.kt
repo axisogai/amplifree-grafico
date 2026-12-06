@@ -27,6 +27,9 @@ import java.nio.ByteOrder
  *    and its own `src` address.
  */
 object AmplifiProtocol {
+    /** Keep hardware mutation disabled until each additional command has independent validation. */
+    const val HARDWARE_READ_ONLY = true
+
 
     const val SPP_UUID_STRING = "00001101-0000-1000-8000-00805f9b34fb"
 
