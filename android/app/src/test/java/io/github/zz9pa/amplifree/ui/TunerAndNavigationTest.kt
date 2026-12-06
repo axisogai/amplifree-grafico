@@ -63,6 +63,16 @@ class TunerScreenTest {
         rule.onNodeWithTag("string_2").assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(2, engine.state.value.activeStringIndex)
     }
+
+    @Test fun readOnlyModeExplainsWhyAmpTunerIsUnavailable() {
+        rule.setContent {
+            AmplifreeTheme {
+                TunerScreen(reading, TunerEngine(), LinkStatus.READY, none, {}, hardwareReadOnly = true)
+            }
+        }
+        rule.onNodeWithTag("tuner_gauge").assertDoesNotExist()
+        rule.onNodeWithText("The amp tuner is unavailable in this read-only build. No tuner commands are sent to the amplifier.").assertIsDisplayed()
+    }
 }
 
 /** At 200% font size the six string buttons wrap to two rows instead of being squeezed. */

@@ -40,13 +40,14 @@ class SignalChainEditorScreenTest {
         link: LinkStatus = LinkStatus.READY,
         status: FriendlyStatus = none,
         dirty: Boolean = false,
+        hardwareReadOnly: Boolean = false,
         collapsed: Boolean = false,
         onConnect: () -> Unit = {},
         onSetBool: (String, String, Boolean) -> Unit = { _, _, _ -> },
         onSetFloat: (String, String, Float) -> Unit = { _, _, _ -> }
     ) = AmplifreeTheme {
         SignalChainEditorScreen(
-            preset = preset, revision = 0, link = link, status = status,
+            preset = preset, revision = 0, hardwareReadOnly = hardwareReadOnly, link = link, status = status,
             onSetFloat = onSetFloat, onSetBool = onSetBool,
             onOpenPresets = {}, onReload = {}, onConnect = onConnect, dirty = dirty,
             initiallyCollapsed = collapsed
@@ -54,6 +55,15 @@ class SignalChainEditorScreenTest {
     }
 
     // ---- header -----------------------------------------------------------
+
+    @Test fun readOnlyModeDisablesAmpControlsButKeepsLocalImportActions() {
+        rule.setContent { Editor(hardwareReadOnly = true) }
+        rule.onNodeWithText("Read-only hardware mode").assertIsDisplayed()
+        rule.onNodeWithTag("param_Bass").assertIsNotEnabled()
+        rule.onNodeWithTag("save_button").assertIsNotEnabled()
+        rule.onNodeWithTag("import_tone").assertIsEnabled()
+        rule.onNodeWithTag("paste_tone").assertIsEnabled()
+    }
 
     @Test fun headerShowsToneNameAndModifiedMarkerOnlyWhenEdited() {
         var dirty = false

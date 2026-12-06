@@ -378,19 +378,19 @@ class MainActivity : ComponentActivity() {
                                         title = { Text(stringResource(R.string.import_title)) },
                                         text = {
                                             Text(stringResource(
-                                                if (AmplifiProtocol.HARDWARE_READ_ONLY) R.string.import_read_only_body
+                                                if (AmplifiProtocol.HARDWARE_READ_ONLY || !connected) R.string.import_read_only_body
                                                 else if (dirty) R.string.import_body_dirty else R.string.import_body,
                                                 ok.tone.name
                                             ))
                                         },
                                         confirmButton = {
                                             TextButton(onClick = {
-                                                if (AmplifiProtocol.HARDWARE_READ_ONLY) keepInLibrary(pendingTone)
+                                                if (AmplifiProtocol.HARDWARE_READ_ONLY || !connected) keepInLibrary(pendingTone)
                                                 else hw.importTone(ok.tone)
                                                 pendingTone = null
                                             }) {
                                                 Text(
-                                                    stringResource(if (AmplifiProtocol.HARDWARE_READ_ONLY) R.string.import_save_local else R.string.import_apply),
+                                                    stringResource(if (AmplifiProtocol.HARDWARE_READ_ONLY || !connected) R.string.import_save_local else R.string.import_apply),
                                                     fontWeight = FontWeight.Bold
                                                 )
                                             }

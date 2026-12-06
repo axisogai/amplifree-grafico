@@ -31,9 +31,10 @@ class ToneBrowserScreenTest {
         onConnect: () -> Unit = {},
         onRescan: () -> Unit = {},
         onLoad: (Int, String) -> Unit = { _, _ -> },
-        onRename: (Int, String) -> Unit = { _, _ -> }
+        onRename: (Int, String) -> Unit = { _, _ -> },
+        hardwareReadOnly: Boolean = false
     ) = AmplifreeTheme {
-        ToneBrowserScreen(presets, "Crunch Rhythm", link, scan, status, onRescan, onLoad, onConnect, onRename)
+        ToneBrowserScreen(presets, "Crunch Rhythm", link, scan, status, onRescan, onLoad, onConnect, onRename, hardwareReadOnly)
     }
 
     @Test fun disconnectedWithNoTonesOffersConnect() {
@@ -69,6 +70,14 @@ class ToneBrowserScreenTest {
         rule.onNodeWithText("No tones to show yet").assertIsDisplayed()
         rule.onAllNodesWithText("Refresh").filter(hasClickAction()).onFirst().performClick()
         assertEquals(1, rescans)
+    }
+
+    @Test fun readOnlyModeShowsCachedTonesButDisablesAmpActions() {
+        rule.setContent { Screen(hardwareReadOnly = true) }
+        rule.onNodeWithText("Read-only mode: cached preset names are shown when available. Loading, renaming and rescanning amp presets are disabled.").assertIsDisplayed()
+        rule.onNodeWithText("Lead Boost").assertIsNotEnabled()
+        rule.onNodeWithTag("rename_2").assertIsNotEnabled()
+        rule.onNodeWithTag("tone_refresh").assertIsNotEnabled()
     }
 
     @Test fun staleListWhileDisconnectedShowsBannerAndRowsCannotBeLoaded() {

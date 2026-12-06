@@ -70,7 +70,7 @@ fun ToneBrowserScreen(
     }
     val resources = LocalContext.current.resources
 
-    renaming?.let { slot ->
+    renaming?.takeUnless { hardwareReadOnly }?.let { slot ->
         val current = ampPresets.firstOrNull { it.first == slot }?.second.orEmpty()
         RenameToneDialog(
             slot = slot,
