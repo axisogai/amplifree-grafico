@@ -59,6 +59,7 @@ class SignalChainEditorScreenTest {
     @Test fun readOnlyModeDisablesAmpControlsButKeepsLocalImportActions() {
         rule.setContent { Editor(hardwareReadOnly = true) }
         rule.onNodeWithText("Read-only hardware mode").assertIsDisplayed()
+        rule.onNodeWithTag("signal_chain_editor").performScrollToNode(hasTestTag("save_button"))
         rule.onNodeWithTag("param_Bass").assertIsNotEnabled()
         rule.onNodeWithTag("save_button").assertIsNotEnabled()
         rule.onNodeWithTag("import_tone").assertIsEnabled()
