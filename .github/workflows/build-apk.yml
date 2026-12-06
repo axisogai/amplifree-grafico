@@ -3,6 +3,19 @@ on:
   workflow_dispatch:
   push:
     branches: [main, master, graphic-ui]
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-apk.yml'
+  pull_request:
+    branches: [graphic-ui]
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-apk.yml'
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,8 +28,8 @@ jobs:
 
       - uses: android-actions/setup-android@v3
         with:
-                packages: ''
-     
+          packages: ''
+
       - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -27,10 +40,35 @@ jobs:
       - name: Build debug APK
         working-directory: android
         run: gradle :app:assembleDebug --console=plain
+      - name: Build release APK
+        working-directory: android
+        run: gradle :app:assembleRelease --console=plain
+      - name: Verify release excludes debug command receiver
+        working-directory: android
+        shell: bash
+        run: |
+          set -euo pipefail
+          manifest="$(find app/build/intermediates/merged_manifest/release -type f -name AndroidManifest.xml -print -quit)"
+          test -n "$manifest"
+          if grep -q 'DebugCommandReceiver' "$manifest"; then
+            echo "ERROR: DebugCommandReceiver leaked into the release manifest"
+            exit 1
+          fi
+          apk="$(find app/build/outputs/apk/release -type f -name '*.apk' -print -quit)"
+          test -n "$apk"
+          if unzip -l "$apk" | grep -q 'DebugCommandReceiver'; then
+            echo "ERROR: DebugCommandReceiver class leaked into the release APK"
+            exit 1
+          fi
+          echo "Release manifest and APK exclude DebugCommandReceiver."
       - uses: actions/upload-artifact@v4
         with:
           name: amplifree-graphic-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amplifree-graphic-release-apk
+          path: android/app/build/outputs/apk/release/*.apk
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
