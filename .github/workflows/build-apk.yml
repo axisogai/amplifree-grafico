@@ -56,8 +56,8 @@ jobs:
           fi
           apk="$(find app/build/outputs/apk/release -type f -name '*.apk' -print -quit)"
           test -n "$apk"
-          if unzip -l "$apk" | grep -q 'DebugCommandReceiver'; then
-            echo "ERROR: DebugCommandReceiver class leaked into the release APK"
+          if unzip -p "$apk" 'classes*.dex' | strings | grep -F 'DebugCommandReceiver' >/dev/null; then
+            echo "ERROR: DebugCommandReceiver class leaked into the release DEX files"
             exit 1
           fi
           echo "Release manifest and APK exclude DebugCommandReceiver."
