@@ -808,6 +808,12 @@ class AmplifiBluetoothManager(private val context: Context) {
 
     /** Write bytes to a service's stream, respecting the MTU and the amp's flow-control credit. */
     private suspend fun streamWrite(svc: Service, data: ByteArray, timeoutMs: Long = 10_000): Boolean {
+        // Enforce policy at the lowest application-payload boundary, even if a future caller
+        // bypasses call(). The fixed Librarian hello is the only permitted raw payload.
+        if (!AmplifiProtocol.isValidatedReadOnlyStreamPayload(svc.aux, data)) {
+            Log.w(TAG, "blocked unvalidated service payload: aux=0x%04x bytes=%d".format(svc.aux, data.size))
+            return false
+        }
         var off = 0
         val deadline = now() + timeoutMs
         while (off < data.size) {
@@ -831,6 +837,10 @@ class AmplifiBluetoothManager(private val context: Context) {
     private suspend fun call(
         svc: Service, cmd: Int, args: ByteArray = ByteArray(0), timeoutMs: Long = STEP_TIMEOUT_MS
     ): Record? = svc.callLock.withLock {
+        if (!AmplifiProtocol.isValidatedReadOnlyCommand(svc.aux, cmd, args)) {
+            Log.w(TAG, "blocked unvalidated command: aux=0x%04x cmd=0x%02x args=%d".format(svc.aux, cmd, args.size))
+            return@withLock null
+        }
         if (svc.closed) return@withLock null
         if (svc.suspect) {
             // The previous command timed out, so its answer may still be on its way. Give it a
