@@ -393,7 +393,8 @@ private fun BlockPanel(
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 BlockPanelCore(block, enable, revision, isConnected, paramInfo, style, canPickModel, onPickModel, onStepModel, onSetFloat, onSetBool, onSetEnable, onOpenList)
                 // The Line 6 product this model first appeared in (an amp without real equivalent already shows it as its picture).
-                val ownPicture = (block.symbol == "Amp" && (Equivalences.original(block.symbol, block.flow) == null || (block.flow?.let { it in Line6Origins.PICTURE_IS_ORIGIN } == true))) || podPhotoOrigin(block) != null
+                val equivalentPicture = Equivalences.original(block.symbol, block.flow)?.let { rememberGearImage(listOf("gear/" + Skins.slug(it) + ".webp")) }
+                val ownPicture = (block.symbol == "Amp" && (equivalentPicture == null || (block.flow?.let { it in Line6Origins.PICTURE_IS_ORIGIN } == true))) || podPhotoOrigin(block) != null
                 val pic = if (ownPicture) null else rememberGearImage(origin.paths())
                 if (pic != null) androidx.compose.foundation.Image(
                     pic, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Fit,

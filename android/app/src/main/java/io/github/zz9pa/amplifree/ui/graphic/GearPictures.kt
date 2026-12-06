@@ -32,8 +32,9 @@ internal object GearPictures {
         if (model == null) return emptyList()
         fun asset(original: String) = "gear/" + Skins.slug(original) + ".webp"
         return when (block) {
-            "Amp" -> if (model in Line6Origins.PICTURE_IS_ORIGIN) Line6Origins.of(block, model)?.paths().orEmpty() else listOfNotNull(Equivalences.original(block, model), AMP_PICTURE[model]).map(::asset) +
-                (if (Equivalences.original(block, model) == null) listOfNotNull(Line6Origins.of(block, model)?.picture).map { "gear/$it.webp" } else emptyList())
+            "Amp" -> if (model in Line6Origins.PICTURE_IS_ORIGIN) Line6Origins.of(block, model)?.paths().orEmpty()
+                // A Line 6 amp that names a real amp without a picture of its own ends with the photo of its Line 6 product.
+                else listOfNotNull(Equivalences.original(block, model), AMP_PICTURE[model]).map(::asset) + Line6Origins.of(block, model)?.paths().orEmpty()
             "StudioCab", "LiveCab" -> listOfNotNull(Equivalences.original(block, model)).map(::asset)
             else -> emptyList()
         }
