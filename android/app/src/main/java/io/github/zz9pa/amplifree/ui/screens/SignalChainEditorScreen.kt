@@ -746,7 +746,7 @@ private fun EditorFooter(
                 AmpOutlinedButton(stringResource(R.string.editor_browse_tones), onOpenPresets, Modifier.weight(1f))
                 AmpOutlinedButton(stringResource(R.string.editor_reload), onReload, Modifier.weight(1f), enabled = isConnected)
             }
-            ToneShareRow(isConnected, onImportTone, onExportTone, onAiTone, onPasteTone, onOpenLibrary, onSaveToLibrary)
+            ToneShareRow(onImportTone, onExportTone, onAiTone, onPasteTone, onOpenLibrary, onSaveToLibrary)
         }
     }
 }
