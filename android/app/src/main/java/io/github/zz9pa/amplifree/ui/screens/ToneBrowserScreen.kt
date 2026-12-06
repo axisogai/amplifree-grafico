@@ -55,9 +55,11 @@ fun ToneBrowserScreen(
     onLoad: (index: Int, name: String) -> Unit,
     onConnect: () -> Unit,
     onRename: (index: Int, name: String) -> Unit = { _, _ -> },
+    hardwareReadOnly: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val isReady = link.isReady
+    val canManageAmpPresets = isReady && !hardwareReadOnly
     var renaming by rememberSaveable { mutableStateOf<Int?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
@@ -68,7 +70,7 @@ fun ToneBrowserScreen(
     }
     val resources = LocalContext.current.resources
 
-    renaming?.let { slot ->
+    renaming?.takeUnless { hardwareReadOnly }?.let { slot ->
         val current = ampPresets.firstOrNull { it.first == slot }?.second.orEmpty()
         RenameToneDialog(
             slot = slot,
@@ -86,6 +88,21 @@ fun ToneBrowserScreen(
             .padding(top = 12.dp)
             .testTag("tone_browser")
     ) {
+        if (hardwareReadOnly) {
+            Surface(
+                color = AmpCard,
+                shape = RoundedCornerShape(10.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, AmpGold.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+            ) {
+                Text(
+                    stringResource(R.string.tones_read_only_note),
+                    color = AmpTextSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+        }
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -143,7 +160,7 @@ fun ToneBrowserScreen(
                 AmpOutlinedButton(
                     text = stringResource(R.string.tones_refresh),
                     onClick = onRescan,
-                    enabled = isReady && scanProgress == null,
+                    enabled = canManageAmpPresets && scanProgress == null,
                     modifier = Modifier
                         .semantics { contentDescription = refreshDescription }
                         .testTag("tone_refresh")
@@ -189,7 +206,7 @@ fun ToneBrowserScreen(
                         title = stringResource(R.string.tones_empty_title),
                         body = stringResource(R.string.tones_empty_body),
                         detail = status.text.takeIf { status.isError },
-                        action = { AmpButton(stringResource(R.string.tones_refresh), onRescan) }
+                        action = if (hardwareReadOnly) null else ({ AmpButton(stringResource(R.string.tones_refresh), onRescan) })
                     )
                 }
             }
@@ -213,7 +230,7 @@ fun ToneBrowserScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(enabled = isReady, onClickLabel = loadAction, role = Role.Button) {
+                        .clickable(enabled = canManageAmpPresets, onClickLabel = loadAction, role = Role.Button) {
                             onLoad(index, name)
                         }
                         // Name, slot and "Active" are read as a single item.
@@ -266,7 +283,7 @@ fun ToneBrowserScreen(
                         }
                         IconButton(
                             onClick = { renaming = index },
-                            enabled = isReady,
+                            enabled = canManageAmpPresets,
                             modifier = Modifier.testTag("rename_$index")
                         ) {
                             Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.tones_rename, name), tint = AmpTextSecondary)

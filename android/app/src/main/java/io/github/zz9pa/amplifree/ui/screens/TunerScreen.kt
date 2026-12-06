@@ -55,8 +55,32 @@ fun TunerScreen(
     link: LinkStatus,
     status: FriendlyStatus,
     onConnect: () -> Unit,
+    hardwareReadOnly: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    if (hardwareReadOnly) {
+        Column(
+            modifier = modifier.fillMaxSize().background(AmpMetallicDark).padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                stringResource(R.string.tuner_title).uppercase(),
+                fontFamily = BarlowCondensed,
+                fontWeight = FontWeight.Bold,
+                fontSize = 24.sp,
+                color = AmpGold
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                stringResource(R.string.tuner_read_only_body),
+                color = AmpTextSecondary,
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center
+            )
+        }
+        return
+    }
     if (!link.isReady) {
         ConnectPrompt(
             link = link,

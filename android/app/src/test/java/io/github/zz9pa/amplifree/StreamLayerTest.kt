@@ -370,6 +370,88 @@ class StreamLayerTest {
     }
 
     @Test
+    fun commandAllowlistPermitsOnlyPreviouslyValidatedReadOnlyExchanges() {
+        fun args(vararg values: Int): ByteArray {
+            val bb = ByteBuffer.allocate(values.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+            values.forEach { bb.putInt(it) }
+            return bb.array()
+        }
+        assertTrue(AmplifiProtocol.isValidatedReadOnlyCommand(
+            AmplifiProtocol.AUX_LIBRARIAN, AmplifiProtocol.CMD_LIB_GET_PRESET_FILE,
+            args(AmplifiProtocol.LIVE_PRESET)
+        ))
+        assertFalse("saved slot reads are blocked", AmplifiProtocol.isValidatedReadOnlyCommand(
+            AmplifiProtocol.AUX_LIBRARIAN, AmplifiProtocol.CMD_LIB_GET_PRESET_FILE, args(0)
+        ))
+        assertFalse("preset-name scans are blocked", AmplifiProtocol.isValidatedReadOnlyCommand(
+            AmplifiProtocol.AUX_LIBRARIAN, AmplifiProtocol.CMD_LIB_GET_PRESET_NAME, args(0)
+        ))
+        assertFalse("preset writes are blocked", AmplifiProtocol.isValidatedReadOnlyCommand(
+            AmplifiProtocol.AUX_LIBRARIAN, AmplifiProtocol.CMD_LIB_SET_PRESET_FILE, args()
+        ))
+        assertFalse("DSP reads are not yet validated", AmplifiProtocol.isValidatedReadOnlyCommand(
+            AmplifiProtocol.AUX_EDITOR, AmplifiProtocol.CMD_ED_GET_DSP_MODEL_PARAM, args(0, 0)
+        ))
+        assertFalse("DSP event subscriptions are not yet validated", AmplifiProtocol.isValidatedReadOnlyCommand(
+            AmplifiProtocol.AUX_EDITOR, AmplifiProtocol.CMD_ED_REGISTER_DSP_EVENT, args(0, 0)
+        ))
+        assertTrue(AmplifiProtocol.isValidatedReadOnlyCommand(
+            AmplifiProtocol.AUX_EDITOR, AmplifiProtocol.CMD_ED_GET_DIRTY_STATE, args()
+        ))
+        assertTrue(AmplifiProtocol.isValidatedReadOnlyCommand(
+            AmplifiProtocol.AUX_LIBRARIAN, AmplifiProtocol.CMD_HANDSHAKE, args(0x12345678)
+        ))
+        assertFalse("handshake requires exactly four argument bytes", AmplifiProtocol.isValidatedReadOnlyCommand(
+            AmplifiProtocol.AUX_LIBRARIAN, AmplifiProtocol.CMD_HANDSHAKE, args()
+        ))
+    }
+
+    @Test
+    fun transportPayloadAllowlistRejectsRawWritesAndMalformedRecords() {
+        fun payload(cmd: Int, vararg args: Int): ByteArray {
+            val bb = ByteBuffer.allocate(args.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+            args.forEach { bb.putInt(it) }
+            return AmplifiProtocol.command(cmd, bb.array())
+        }
+
+        assertTrue("only the fixed Librarian hello is a permitted raw payload",
+            AmplifiProtocol.isValidatedReadOnlyStreamPayload(
+                AmplifiProtocol.AUX_LIBRARIAN, AmplifiProtocol.LIBRARIAN_HELLO
+            ))
+        val alteredHello = AmplifiProtocol.LIBRARIAN_HELLO.copyOf().also { it[0] = 2 }
+        assertFalse("a modified hello is not permitted",
+            AmplifiProtocol.isValidatedReadOnlyStreamPayload(AmplifiProtocol.AUX_LIBRARIAN, alteredHello))
+        assertFalse("the hello is not valid on the Editor stream",
+            AmplifiProtocol.isValidatedReadOnlyStreamPayload(AmplifiProtocol.AUX_EDITOR, AmplifiProtocol.LIBRARIAN_HELLO))
+        assertTrue("a complete version query is allowed",
+            AmplifiProtocol.isValidatedReadOnlyStreamPayload(
+                AmplifiProtocol.AUX_LIBRARIAN, payload(AmplifiProtocol.CMD_GET_VERSION)
+            ))
+        assertTrue("the active preset read is allowed",
+            AmplifiProtocol.isValidatedReadOnlyStreamPayload(
+                AmplifiProtocol.AUX_LIBRARIAN, payload(AmplifiProtocol.CMD_LIB_GET_PRESET_FILE, AmplifiProtocol.LIVE_PRESET)
+            ))
+        assertFalse("saved preset reads are blocked",
+            AmplifiProtocol.isValidatedReadOnlyStreamPayload(
+                AmplifiProtocol.AUX_LIBRARIAN, payload(AmplifiProtocol.CMD_LIB_GET_PRESET_FILE, 0)
+            ))
+        assertFalse("preset writes are blocked",
+            AmplifiProtocol.isValidatedReadOnlyStreamPayload(
+                AmplifiProtocol.AUX_LIBRARIAN, payload(AmplifiProtocol.CMD_LIB_SET_PRESET_FILE)
+            ))
+        assertFalse("short non-hello payloads are blocked",
+            AmplifiProtocol.isValidatedReadOnlyStreamPayload(AmplifiProtocol.AUX_LIBRARIAN, byteArrayOf(0, 0, 0, 0)))
+        assertFalse("declared argument length must match the full payload",
+            AmplifiProtocol.isValidatedReadOnlyStreamPayload(
+                AmplifiProtocol.AUX_LIBRARIAN, byteArrayOf(1, 0, 0, 0, 4, 0, 0, 0, 1)
+            ))
+        assertFalse("negative argument lengths are blocked",
+            AmplifiProtocol.isValidatedReadOnlyStreamPayload(
+                AmplifiProtocol.AUX_LIBRARIAN, byteArrayOf(1, 0, 0, 0, -1, -1, -1, -1)
+            ))
+    }
+
+    @Test
     fun eventsAreDistinguishedFromResponses() {
         val p = RecordParser()
         // {type 2, len 16, slot, param, float type, 1.0f}

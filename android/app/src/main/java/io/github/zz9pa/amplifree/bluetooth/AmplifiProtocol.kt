@@ -27,6 +27,9 @@ import java.nio.ByteOrder
  *    and its own `src` address.
  */
 object AmplifiProtocol {
+    /** Keep hardware mutation disabled until each additional command has independent validation. */
+    const val HARDWARE_READ_ONLY = true
+
 
     const val SPP_UUID_STRING = "00001101-0000-1000-8000-00805f9b34fb"
 
@@ -71,6 +74,53 @@ object AmplifiProtocol {
     const val CMD_ED_UNREGISTER_DSP_EVENT = 0x0C
     const val CMD_ED_GET_DIRTY_STATE = 0x0F
     const val CMD_ED_GET_FBV_STATUS = 0x10
+
+    /**
+     * Hardware-validation allowlist. Until each additional command has independent evidence,
+     * the Android manager may send only these read-only exchanges. Preset-file reads are
+     * restricted to LIVE_PRESET (-1); saved slots are never permitted here.
+     */
+    fun isValidatedReadOnlyCommand(aux: Int, commandId: Int, args: ByteArray): Boolean {
+        val noArgs = args.isEmpty()
+        val common = when (commandId) {
+            CMD_GET_VERSION -> noArgs
+            CMD_HANDSHAKE -> args.size == 4
+            else -> false
+        }
+        if (common) return aux == AUX_EDITOR || aux == AUX_LIBRARIAN
+        return when (aux) {
+            AUX_LIBRARIAN -> when (commandId) {
+                CMD_LIB_GET_NUM_PRESETS, CMD_GET_SYMBOL_TABLE_SIZE, CMD_GET_SYMBOL_TABLE -> noArgs
+                CMD_LIB_GET_PRESET_FILE -> args.size == 4 &&
+                    ByteBuffer.wrap(args).order(ByteOrder.LITTLE_ENDIAN).int == LIVE_PRESET
+                else -> false
+            }
+            AUX_EDITOR -> when (commandId) {
+                CMD_ED_GET_DIRTY_STATE, CMD_ED_GET_FBV_STATUS -> noArgs
+                else -> false
+            }
+            else -> false
+        }
+    }
+
+    /**
+     * Validate the complete byte payload immediately before it enters the service stream.
+     * The sole non-command payload is the fixed Librarian hello exchanged during setup.
+     */
+    fun isValidatedReadOnlyStreamPayload(aux: Int, payload: ByteArray): Boolean {
+        if (aux == AUX_LIBRARIAN && payload.size == 4 &&
+            payload[0] == 1.toByte() && payload[1] == 0.toByte() &&
+            payload[2] == 0.toByte() && payload[3] == 0.toByte()) return true
+        if (payload.size < 8) return false
+
+        val header = ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN)
+        val commandId = header.int
+        val argumentLength = header.int
+        if (argumentLength < 0 || argumentLength != payload.size - 8) return false
+
+        val args = payload.copyOfRange(8, payload.size)
+        return isValidatedReadOnlyCommand(aux, commandId, args)
+    }
 
     /** Preset index meaning "the tone currently live on the amp". */
     const val LIVE_PRESET = -1

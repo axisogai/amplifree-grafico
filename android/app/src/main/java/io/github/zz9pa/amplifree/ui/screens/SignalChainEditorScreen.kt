@@ -133,6 +133,7 @@ private val CollapsedSaver = Saver<MutableState<Set<String>>, ArrayList<String>>
 fun SignalChainEditorScreen(
     preset: PresetCodec.Preset?,
     revision: Int,
+    hardwareReadOnly: Boolean = false,
     link: LinkStatus,
     status: FriendlyStatus,
     onSetFloat: (block: String, param: String, value: Float) -> Unit,
@@ -169,6 +170,7 @@ fun SignalChainEditorScreen(
     modifier: Modifier = Modifier
 ) {
     val isConnected = link.isReady
+    val canEditHardware = isConnected && !hardwareReadOnly
     var graphic by rememberSaveable { mutableStateOf(visual) }
     var askAi by rememberSaveable { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf<String?>(null) }
@@ -194,7 +196,7 @@ fun SignalChainEditorScreen(
         AiToneDialog(toneJson = toneJson, onDismiss = { askAi = false })
     }
 
-    picking?.let { sym ->
+    picking?.takeUnless { hardwareReadOnly }?.let { sym ->
         ModelPickerDialog(
             title = blockLabel(sym),
             current = blocks.firstOrNull { it.symbol == sym }?.flow,
@@ -220,7 +222,7 @@ fun SignalChainEditorScreen(
                 label = masterLabel,
                 initial = masterVolume,
                 range = 0f..1f,
-                enabled = isConnected,
+                enabled = canEditHardware,
                 key = "master.${masterVolume}",
                 // The amp's own knob is marked 0 to 11, so the number shown matches it.
                 display = ::masterDisplay,
@@ -238,7 +240,7 @@ fun SignalChainEditorScreen(
                     SwitchRow(
                         label = enableLabel(p.name),
                         checked = on,
-                        enabled = isConnected,
+                        enabled = canEditHardware,
                         tag = "enable_${p.name}",
                         emphasise = true
                     ) {
@@ -266,7 +268,7 @@ fun SignalChainEditorScreen(
                         info = paramInfo[ROUTING + "." + p.name] ?: paramInfo[(routing.flow ?: ROUTING) + "." + p.name],
                         label = routingLabel(p.name),
                         revision = revision,
-                        isConnected = isConnected,
+                        isConnected = canEditHardware,
                         symbolName = symbolName,
                         onSetFloat = onSetFloat,
                         onSetBool = onSetBool,
@@ -280,7 +282,7 @@ fun SignalChainEditorScreen(
     // ---- one card per module, with its real parameters ----------------------
     chain.forEach { block ->
         val choices = modelChoices(block.symbol)
-        val canSwap = choices.size > 1 && isConnected
+        val canSwap = choices.size > 1 && canEditHardware
         val editable = block.params.filter { it.isFloat || it.isBool || it.isInt }
         cards += EditorCard(
             key = block.symbol,
@@ -303,7 +305,7 @@ fun SignalChainEditorScreen(
                         info = paramInfo[(block.flow ?: block.symbol) + "." + p.name],
                         label = prettyParam(p.name),
                         revision = revision,
-                        isConnected = isConnected,
+                        isConnected = canEditHardware,
                         symbolName = symbolName,
                         onSetFloat = onSetFloat,
                         onSetBool = onSetBool,
@@ -366,6 +368,7 @@ fun SignalChainEditorScreen(
         }
 
         val header: @Composable () -> Unit = {
+            if (hardwareReadOnly) HardwareReadOnlyNotice()
             EditorHeader(
                 name = preset.name,
                 dirty = dirty,
@@ -384,9 +387,9 @@ fun SignalChainEditorScreen(
         val footer: @Composable () -> Unit = {
             EditorFooter(
                 wide = wide,
-                isConnected = isConnected,
+                isConnected = canEditHardware,
                 saveStatus = saveStatus,
-                canUndo = canUndo,
+                canUndo = canUndo && !hardwareReadOnly,
                 onSave = onSave,
                 onUndo = onUndo,
                 onDismissSaveStatus = onDismissSaveStatus,
@@ -433,7 +436,7 @@ fun SignalChainEditorScreen(
                     var shown by remember(masterVolume) { mutableFloatStateOf(masterVolume) }
                     Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         io.github.zz9pa.amplifree.ui.graphic.Knob(
-                            label = masterLabel, value = shown, range = 0f..1f, enabled = isConnected,
+                            label = masterLabel, value = shown, range = 0f..1f, enabled = canEditHardware,
                             style = io.github.zz9pa.amplifree.ui.graphic.GearStyle.DEFAULT,
                             display = masterDisplay(shown),
                             onPreview = { shown = it },
@@ -445,12 +448,12 @@ fun SignalChainEditorScreen(
                     blocks = blocks,
                     routingSymbol = ROUTING,
                     revision = revision,
-                    isConnected = isConnected,
+                    isConnected = canEditHardware,
                     paramInfo = paramInfo,
                     onSetFloat = onSetFloat,
                     onSetBool = onSetBool,
                     onPickModel = { picking = it },
-                    canPickModel = { modelChoices(it).size > 1 && isConnected },
+                    canPickModel = { modelChoices(it).size > 1 && canEditHardware },
                     onStepModel = { sym, dir ->
                         // Previous / next model of the picker's list, wrapping round.
                         val list = modelChoices(sym)
@@ -736,14 +739,14 @@ private fun EditorFooter(
                 AmpOutlinedButton(stringResource(R.string.editor_browse_tones), onOpenPresets, Modifier.weight(1f))
                 AmpOutlinedButton(stringResource(R.string.editor_reload), onReload, Modifier.weight(1f), enabled = isConnected)
             }
-            ToneShareRow(isConnected, onImportTone, onExportTone, onAiTone, onPasteTone, onOpenLibrary, onSaveToLibrary)
+            ToneShareRow(onImportTone, onExportTone, onAiTone, onPasteTone, onOpenLibrary, onSaveToLibrary)
         } else {
             actions(Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 AmpOutlinedButton(stringResource(R.string.editor_browse_tones), onOpenPresets, Modifier.weight(1f))
                 AmpOutlinedButton(stringResource(R.string.editor_reload), onReload, Modifier.weight(1f), enabled = isConnected)
             }
-            ToneShareRow(isConnected, onImportTone, onExportTone, onAiTone, onPasteTone, onOpenLibrary, onSaveToLibrary)
+            ToneShareRow(onImportTone, onExportTone, onAiTone, onPasteTone, onOpenLibrary, onSaveToLibrary)
         }
     }
 }
@@ -751,7 +754,6 @@ private fun EditorFooter(
 /** Share a tone as a file, or apply one someone else shared. */
 @Composable
 private fun ToneShareRow(
-    isConnected: Boolean,
     onImportTone: () -> Unit,
     onExportTone: () -> Unit,
     onAiTone: () -> Unit,
@@ -769,11 +771,11 @@ private fun ToneShareRow(
         AmpOutlinedButton(stringResource(R.string.editor_ai_tone), onAiTone,
             Modifier.weight(1f).testTag("ai_tone"))
         AmpOutlinedButton(stringResource(R.string.editor_paste_tone), onPasteTone,
-            Modifier.weight(1f).testTag("paste_tone"), enabled = isConnected)
+            Modifier.weight(1f).testTag("paste_tone"))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
         AmpOutlinedButton(stringResource(R.string.editor_import_tone), onImportTone,
-            Modifier.weight(1f).testTag("import_tone"), enabled = isConnected)
+            Modifier.weight(1f).testTag("import_tone"))
         AmpOutlinedButton(stringResource(R.string.editor_export_tone), onExportTone,
             Modifier.weight(1f).testTag("export_tone"))
     }
@@ -1125,6 +1127,31 @@ private fun ChoiceRow(
                     onClick = { open = false; chosen = o; onPick(o) }
                 )
             }
+        }
+    }
+}
+
+
+@Composable
+private fun HardwareReadOnlyNotice() {
+    Surface(
+        color = AmpCard,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, AmpGold.copy(alpha = 0.45f)),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(
+                stringResource(R.string.hardware_read_only_title),
+                color = AmpGold,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelLarge
+            )
+            Text(
+                stringResource(R.string.hardware_read_only_body),
+                color = AmpTextSecondary,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }
