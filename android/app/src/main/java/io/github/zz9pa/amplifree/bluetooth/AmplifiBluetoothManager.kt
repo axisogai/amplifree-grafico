@@ -1378,10 +1378,13 @@ class AmplifiBluetoothManager(private val context: Context) {
      * the result is reported honestly. Storing to a slot other than the live one is not yet
      * verified on hardware.
      */
-    fun saveLiveToSlot(index: Int, newName: String) {
+    fun saveLiveToSlot(index: Int, newName: String, reorder: List<String>? = null) {
         sessionScope.launch {
             val lib = librarian
-            val preset = _livePreset.value
+            val live = _livePreset.value
+            // An experiment: the same tone with its blocks in another order (see [testChainOrder]).
+            val preset = if (reorder != null) live?.reordered(reorder) else live
+            if (reorder != null && live != null && preset == null) { _saveStatus.value = "That order does not match this tone's blocks"; return@launch }
             if (lib == null || preset == null || !_ready.value) { _saveStatus.value = "Not connected"; return@launch }
             if (index !in 0 until _slotCount.value) { _saveStatus.value = "No such slot"; return@launch }
             _saveStatus.value = "Saving to slot $index…"
@@ -1397,7 +1400,7 @@ class AmplifiBluetoothManager(private val context: Context) {
                 call(lib, AmplifiProtocol.CMD_LIB_GET_PRESET_FILE, AmplifiProtocol.u32(it), 10_000)?.takeIf { r -> r.result == 0 && r.body.isNotEmpty() }?.body
             }
             val source = if (table != null && sourceBody != null) runCatching { PresetCodec.decode(sourceBody, table.names) }.getOrNull()?.takeIf { it.isComplete } else null
-            val stored = StoredForm.of(preset, source)
+            val stored = StoredForm.of(preset, source, keepBlockOrder = reorder != null)
             val body = stored.encode()
             val check = if (table != null) runCatching { PresetCodec.decode(body, table.names) }.getOrNull() else null
             if (check == null || !check.isComplete || check.blocks().size != preset.blocks().size || body.size > MAX_STORED_BYTES) {
@@ -1449,8 +1452,22 @@ class AmplifiBluetoothManager(private val context: Context) {
             Log.i(TAG, "save: slot $index name='$name' verified=$verified bytes=${body.size}")
             _saveStatus.value = if (verified) "Saved to slot $index as \"$name\""
                                 else "Stored in slot $index, but reading it back didn't match. Check it on the amp."
+            if (reorder != null) {
+                // Load the slot back and say which order the amp now reports.
+                val r = call(lib, AmplifiProtocol.CMD_LIB_LOAD_HARDWARE_PRESET, AmplifiProtocol.u32(index), 8_000)
+                delay(300)
+                val read = r != null && r.result == 0 && readLivePreset()
+                val now = _livePreset.value?.blocks()?.map { it.symbol }.orEmpty()
+                Log.i(TAG, "reorder test: sent=$reorder loaded=${r?.result} read=$read now=$now")
+                _loadedFrom.value = index
+                _saveStatus.value = (if (!read) "Stored in slot $index but it could not be loaded back. " else if (now == reorder) "The amp kept the new order: " else "The amp reports a different order: ") +
+                    now.joinToString(" > ") + " (sent: " + reorder.joinToString(" > ") + "). Use Undo to restore the slot."
+            }
         }
     }
+
+    /** Experiment: store the live tone with its blocks in [order] into slot [index], load it back and report the order. */
+    fun testChainOrder(index: Int, order: List<String>) = saveLiveToSlot(index, _livePreset.value?.name.orEmpty(), order)
 
     /**
      * After a write that got no proper answer, make sure slot [index] still holds [previous] and put it

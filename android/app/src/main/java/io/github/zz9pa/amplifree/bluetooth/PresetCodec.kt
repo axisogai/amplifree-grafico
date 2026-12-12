@@ -146,6 +146,33 @@ object PresetCodec {
             blocks().firstOrNull { it.symbol == blockSymbol }
                 ?.params?.firstOrNull { it.name == paramName }
 
+        /**
+         * The same tone with its signal-chain blocks in [order] (block symbols, each exactly once), or null when
+         * [order] is not a permutation of the blocks or the chain cannot be found. Each block keeps all its records.
+         */
+        fun reordered(order: List<String>): Preset? {
+            var section = 0
+            val starts = mutableListOf<Int>()
+            var end = -1
+            for ((i, r) in records.withIndex()) {
+                when {
+                    r.key == KEY_SECTION -> section = r.asInt
+                    r.key == KEY_BLOCK && section == SECTION_DSP -> starts.add(i)
+                    r.key == KEY_SECTION_END && section == SECTION_DSP && end < 0 && starts.isNotEmpty() -> end = i
+                }
+            }
+            if (starts.isEmpty() || end < 0) return null
+            val groups = starts.mapIndexed { k, s ->
+                sym(records[s].asInt) to records.subList(s, if (k + 1 < starts.size) starts[k + 1] else end).toList()
+            }
+            if (order.size != groups.size || order.toSet() != groups.map { it.first }.toSet()) return null
+            val out = ArrayList<Record>(records.size)
+            out.addAll(records.subList(0, starts[0]))
+            for (name in order) out.addAll(groups.first { it.first == name }.second)
+            out.addAll(records.subList(end, records.size))
+            return Preset(out, tail, symbols)
+        }
+
         /** True if the whole body was understood; false means [tail] holds bytes we could not parse. */
         val isComplete: Boolean get() = tail.isEmpty()
 

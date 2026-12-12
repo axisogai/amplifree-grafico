@@ -56,6 +56,21 @@ class PresetCodecTest {
     }
 
     @Test
+    fun reorderedMovesWholeBlocksAndKeepsTheRest() {
+        val p = PresetCodec.decode(TestSupport.preset("My Tone"), table.names)
+        val moved = p.reordered(listOf("FX1", "GuitarProc", "Amp"))!!
+        assertEquals(listOf("FX1", "GuitarProc", "Amp"), moved.blocks().map { it.symbol })
+        assertEquals("My Tone", moved.name)
+        assertEquals(p.records.size, moved.records.size)
+        assertEquals(0.5f, moved.param("Amp", "DriveState")!!.record.asFloat, 1e-6f)
+        val again = PresetCodec.decode(moved.encode(), table.names)
+        assertEquals(listOf("FX1", "GuitarProc", "Amp"), again.blocks().map { it.symbol })
+        assertArrayEquals(p.encode(), moved.reordered(listOf("GuitarProc", "Amp", "FX1"))!!.encode())
+        assertEquals(null, p.reordered(listOf("Amp", "FX1")))
+        assertEquals(null, p.reordered(listOf("Amp", "Amp", "FX1")))
+    }
+
+    @Test
     fun signalChainIsDecodedIntoNamedBlocks() {
         val p = PresetCodec.decode(TestSupport.preset("My Tone"), table.names)
         assertEquals("My Tone", p.name)

@@ -25,12 +25,13 @@ object StoredForm {
     private val INFO_ORDER = listOf(0, 7, 8, 9, 4, 5, 1, 2, 3)
 
     /** [live] as it would be stored. [source] is the stored copy of the tone it came from, if known. */
-    fun of(live: PresetCodec.Preset, source: PresetCodec.Preset?): PresetCodec.Preset {
+    fun of(live: PresetCodec.Preset, source: PresetCodec.Preset?, keepBlockOrder: Boolean = false): PresetCodec.Preset {
         val dropParams = LinkedHashSet(LIVE_ONLY)
         val dropInfo = LinkedHashSet(LIVE_ONLY_INFO)
         var order = INFO_ORDER
         val paramOrder = HashMap<String, List<String>>()      // block -> its parameters in the stored order
-        val blockOrder = source?.blocks()?.map { it.symbol }.orEmpty()
+        // keepBlockOrder: the live tone's own block order is kept, not the source's (used to test a changed chain order).
+        val blockOrder = if (keepBlockOrder) emptyList() else source?.blocks()?.map { it.symbol }.orEmpty()
 
         if (source != null) {
             val stored = source.blocks()

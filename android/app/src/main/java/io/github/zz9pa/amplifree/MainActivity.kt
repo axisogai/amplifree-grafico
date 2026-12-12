@@ -128,6 +128,7 @@ class MainActivity : ComponentActivity() {
                 val paramInfo by hw.paramInfo.collectAsStateWithLifecycle()
                 val masterVolume by hw.masterVolume.collectAsStateWithLifecycle()
                 var showSaveDialog by rememberSaveable { mutableStateOf(false) }
+                var showReorderTest by rememberSaveable { mutableStateOf(false) }
 
                 // Sharing tones: a tone file is saved to / read from wherever the user picks, and a
                 // tone read from a file is shown to the user before it replaces the live tone.
@@ -289,6 +290,7 @@ class MainActivity : ComponentActivity() {
                                             saveStatus = saveStatus,
                                             canUndo = undoSlot != null,
                                             onSave = { showSaveDialog = true },
+                                            onTestOrder = { showReorderTest = true },
                                             onUndo = { hw.undoLastSave() },
                                             onDismissSaveStatus = { hw.clearSaveStatus() },
                                             modelChoices = { blk -> models.size; hw.modelChoices(blk) },
@@ -339,6 +341,15 @@ class MainActivity : ComponentActivity() {
                                             onConnect = openConnection
                                         )
                                     }
+                                }
+
+                                if (showReorderTest) {
+                                    val chain = livePreset?.blocks()?.map { it.symbol }.orEmpty()
+                                    if (chain.isEmpty()) showReorderTest = false else io.github.zz9pa.amplifree.ui.graphic.ReorderTestDialog(
+                                        blocks = chain, slotCount = slotCount, suggestedSlot = null,
+                                        onRun = { slot, order -> hw.testChainOrder(slot, order); showReorderTest = false },
+                                        onDismiss = { showReorderTest = false }
+                                    )
                                 }
 
                                 if (showSaveDialog) {

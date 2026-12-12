@@ -107,6 +107,7 @@ class HardwareManager(context: Context) {
     val undoSlot: StateFlow<Int?> = bt.undoSlot
 
     fun saveLiveToSlot(index: Int, name: String) = bt.saveLiveToSlot(index, name)
+    fun testChainOrder(index: Int, order: List<String>) = bt.testChainOrder(index, order)
     fun undoLastSave() = bt.undoLastSave()
     fun renameStoredTone(index: Int, name: String) = bt.renameStoredTone(index, name)
     fun clearSaveStatus() = bt.clearSaveStatus()

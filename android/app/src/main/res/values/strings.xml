@@ -210,4 +210,10 @@
     <string name="tuner_hint_up">Tighten the string to raise the pitch</string>
     <string name="tuner_hint_down">Loosen the string to lower the pitch</string>
     <string name="tuner_hint_ok">In tune</string>
+    <string name="reorder_test_button">Test: change the chain order</string>
+    <string name="reorder_title">Chain order (experiment)</string>
+    <string name="reorder_warning">Move the blocks, pick a slot and run. The tone is stored in that slot (its old contents can be restored with Undo), loaded back, and the app tells you which order the amp reports. Listen to see whether the sound changes.</string>
+    <string name="reorder_slot">Slot to overwrite (0-%1$d)</string>
+    <string name="reorder_run">Store and test</string>
+    <string name="reorder_cancel">Cancel</string>
 </resources>

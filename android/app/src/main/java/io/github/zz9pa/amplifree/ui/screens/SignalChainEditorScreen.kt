@@ -162,6 +162,7 @@ fun SignalChainEditorScreen(
     /** Open the tones kept on this phone / keep the tone now loaded there. */
     onOpenLibrary: () -> Unit = {},
     onSaveToLibrary: () -> Unit = {},
+    onTestOrder: (() -> Unit)? = null,
     /** A newly loaded tone starts with its cards folded, so a stray touch while scrolling cannot change it. */
     initiallyCollapsed: Boolean = true,
     /** Start in the graphic view (knobs on a faceplate) instead of the list of cards. The user can switch. */
@@ -397,7 +398,8 @@ fun SignalChainEditorScreen(
                 onAiTone = { askAi = true },
                 onPasteTone = onPasteTone,
                 onOpenLibrary = onOpenLibrary,
-                onSaveToLibrary = onSaveToLibrary
+                onSaveToLibrary = onSaveToLibrary,
+                onTestOrder = onTestOrder
             )
         }
 
@@ -702,7 +704,8 @@ private fun EditorFooter(
     onAiTone: () -> Unit,
     onPasteTone: () -> Unit,
     onOpenLibrary: () -> Unit,
-    onSaveToLibrary: () -> Unit
+    onSaveToLibrary: () -> Unit,
+    onTestOrder: (() -> Unit)? = null
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -724,6 +727,9 @@ private fun EditorFooter(
                 }
             }
         }
+        if (onTestOrder != null && isConnected) AmpOutlinedButton(
+            stringResource(R.string.reorder_test_button), onTestOrder, Modifier.fillMaxWidth().testTag("reorder_test")
+        )
         val actions: @Composable (Modifier) -> Unit = { mod ->
             io.github.zz9pa.amplifree.ui.components.AmpPrimaryButton(
                 stringResource(R.string.editor_save), onSave,
