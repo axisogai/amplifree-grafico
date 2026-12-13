@@ -9,6 +9,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.draw.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -142,6 +149,10 @@ fun SignalChainEditorScreen(
     onConnect: () -> Unit = {},
     /** Opens the catalog of every model (works without an amp). */
     onBrowseCatalog: (() -> Unit)? = null,
+    /** Called with the whole chain order (block symbols) after the user drags a chip to a new place. */
+    onReorderChain: ((List<String>) -> Unit)? = null,
+    /** Changes whenever the chips must go back to the order the amp reports (a cancelled or finished reorder). */
+    chainRevision: Int = 0,
     dirty: Boolean = false,
     saveStatus: String? = null,
     canUndo: Boolean = false,
@@ -325,6 +336,19 @@ fun SignalChainEditorScreen(
         if (hasLive) add(JumpChip(stringResource(if (hasStudio) R.string.chip_live_cab else R.string.chip_cab), "LiveCab"))
         for (n in 1..4) if ("FX$n" in present) add(JumpChip(stringResource(R.string.chip_fx, n), "FX$n"))
         if (KEY_MIX in present) add(JumpChip(stringResource(R.string.chip_mix), KEY_MIX))
+    }.let { all ->
+        // Chips follow the order of the blocks in the tone; Mix is not a block and stays last.
+        val order = preset?.blocks()?.map { it.symbol }.orEmpty()
+        if (order.isEmpty()) all else all.sortedBy { c -> order.indexOf(c.cardKey).let { if (c.cardKey == KEY_MIX) Int.MAX_VALUE else if (it < 0) Int.MAX_VALUE - 1 else it } }
+    }
+    val blockOrder = preset?.blocks()?.map { it.symbol }.orEmpty()
+    val onReorderChips: ((List<String>) -> Unit)? = onReorderChain?.let { report ->
+        { keys: List<String> ->
+            // The moved chips take, in their new relative order, the places the chips held in the whole chain.
+            val movable = keys.filter { it != KEY_MIX }
+            val queue = movable.iterator()
+            report(blockOrder.map { if (it in movable && queue.hasNext()) queue.next() else it })
+        }
     }
 
     // "Collapse all" folds every card except the master volume, which is a device setting rather
@@ -373,6 +397,8 @@ fun SignalChainEditorScreen(
                 link = link,
                 status = status,
                 chips = chips,
+                onReorderChips = onReorderChips,
+                chainRevision = chainRevision,
                 wide = wide,
                 allCollapsed = allCollapsed,
                 onToggleCollapseAll = {
@@ -547,6 +573,8 @@ private fun EditorHeader(
     link: LinkStatus,
     status: FriendlyStatus,
     chips: List<JumpChip>,
+    onReorderChips: ((List<String>) -> Unit)?,
+    chainRevision: Int,
     wide: Boolean,
     allCollapsed: Boolean,
     onToggleCollapseAll: () -> Unit,
@@ -606,12 +634,12 @@ private fun EditorHeader(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 title(Modifier.weight(1f))
-                JumpChips(chips, onChip, Modifier.weight(1f))
+                JumpChips(chips, onChip, Modifier.weight(1f), onReorderChips, chainRevision)
             }
         } else {
             Column(Modifier.padding(horizontal = 12.dp).padding(top = 8.dp)) {
                 title(Modifier)
-                JumpChips(chips, onChip, Modifier)
+                JumpChips(chips, onChip, Modifier, onReorderChips, chainRevision)
             }
         }
     }
@@ -651,37 +679,94 @@ private fun StatusLine(link: LinkStatus, status: FriendlyStatus, onConnect: () -
 }
 
 @Composable
-private fun JumpChips(chips: List<JumpChip>, onChip: (String) -> Unit, modifier: Modifier) {
+private fun JumpChips(
+    chips: List<JumpChip>,
+    onChip: (String) -> Unit,
+    modifier: Modifier,
+    onReorder: ((List<String>) -> Unit)? = null,
+    chainRevision: Int = 0
+) {
     if (chips.isEmpty()) return
     val rowDescription = stringResource(R.string.editor_jump_row)
-    LazyRow(
-        modifier = modifier.semantics { contentDescription = rowDescription }.testTag("jump_chips"),
+    // Press and hold a chip, then drag it left or right to change the order of the chain.
+    var items by remember(chips.map { it.cardKey }, chainRevision) { mutableStateOf(chips) }
+    var dragKey by remember { mutableStateOf<String?>(null) }
+    var dragX by remember { mutableStateOf(0f) }
+    val widths = remember { mutableMapOf<String, Float>() }
+    val gap = with(LocalDensity.current) { 8.dp.toPx() }
+    val latestChips by rememberUpdatedState(chips)
+    val latestReorder by rememberUpdatedState(onReorder)
+    Row(
+        modifier = modifier.horizontalScroll(rememberScrollState())
+            .semantics { contentDescription = rowDescription }.testTag("jump_chips"),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        items(chips, key = { it.cardKey }) { chip ->
-            val description = stringResource(R.string.editor_jump_to, chip.label)
-            // The visible pill is about 32dp high; the clickable box around it is 48dp.
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .heightIn(min = MinTouchTarget)
-                    .clickable(role = Role.Button) { onChip(chip.cardKey) }
-                    .semantics { contentDescription = description }
-                    .testTag("jump_${chip.cardKey}")
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = AmpSurface,
-                    border = BorderStroke(1.dp, AmpSurfaceVariant)
+        items.forEach { chip ->
+            key(chip.cardKey) {
+                val description = stringResource(R.string.editor_jump_to, chip.label)
+                val movable = onReorder != null && chip.cardKey != KEY_MIX
+                val dragging = dragKey == chip.cardKey
+                // The visible pill is about 32dp high; the clickable box around it is 48dp.
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .zIndex(if (dragging) 1f else 0f)
+                        .graphicsLayer { translationX = if (dragging) dragX else 0f; alpha = if (dragging) 0.85f else 1f }
+                        .onGloballyPositioned { widths[chip.cardKey] = it.size.width.toFloat() }
+                        .heightIn(min = MinTouchTarget)
+                        .then(
+                            if (!movable) Modifier else Modifier.pointerInput(chip.cardKey) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { dragKey = chip.cardKey; dragX = 0f },
+                                    onDrag = { change, amount ->
+                                        change.consume()
+                                        dragX += amount.x
+                                        val list = items
+                                        val at = list.indexOfFirst { it.cardKey == chip.cardKey }
+                                        // Swap with the neighbour once the chip has gone past most of its width.
+                                        val next = list.getOrNull(at + 1)?.takeIf { it.cardKey != KEY_MIX }
+                                        val prev = list.getOrNull(at - 1)
+                                        if (dragX > 0 && next != null) {
+                                            val w = (widths[next.cardKey] ?: 0f) + gap
+                                            if (dragX > w * 0.6f) {
+                                                items = list.toMutableList().also { it[at] = next; it[at + 1] = chip }
+                                                dragX -= w
+                                            }
+                                        } else if (dragX < 0 && prev != null) {
+                                            val w = (widths[prev.cardKey] ?: 0f) + gap
+                                            if (-dragX > w * 0.6f) {
+                                                items = list.toMutableList().also { it[at] = prev; it[at - 1] = chip }
+                                                dragX += w
+                                            }
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        dragKey = null; dragX = 0f
+                                        val keys = items.map { it.cardKey }
+                                        if (keys != latestChips.map { it.cardKey }) latestReorder?.invoke(keys)
+                                    },
+                                    onDragCancel = { dragKey = null; dragX = 0f; items = latestChips }
+                                )
+                            }
+                        )
+                        .clickable(role = Role.Button) { onChip(chip.cardKey) }
+                        .semantics { contentDescription = description }
+                        .testTag("jump_${chip.cardKey}")
                 ) {
-                    Text(
-                        chip.label,
-                        color = AmpGold,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = AmpSurface,
+                        border = BorderStroke(1.dp, if (dragging) AmpGold else AmpSurfaceVariant)
+                    ) {
+                        Text(
+                            chip.label,
+                            color = AmpGold,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
                 }
             }
         }

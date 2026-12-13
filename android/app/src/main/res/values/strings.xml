@@ -216,4 +216,7 @@
     <string name="reorder_slot">Slot to overwrite (0-%1$d)</string>
     <string name="reorder_run">Store and test</string>
     <string name="reorder_cancel">Cancel</string>
+    <string name="reorder_need_slot">Type the slot number to use.</string>
+    <string name="reorder_need_change">Change the order first (▲ ▼).</string>
+    <string name="reorder_ready">Ready. This slot will be overwritten (Undo restores it).</string>
 </resources>

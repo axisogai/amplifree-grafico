@@ -129,6 +129,8 @@ class MainActivity : ComponentActivity() {
                 val masterVolume by hw.masterVolume.collectAsStateWithLifecycle()
                 var showSaveDialog by rememberSaveable { mutableStateOf(false) }
                 var showReorderTest by rememberSaveable { mutableStateOf(false) }
+                var pendingOrder by remember { mutableStateOf<List<String>?>(null) }
+                var chainRevision by remember { mutableStateOf(0) }
 
                 // Sharing tones: a tone file is saved to / read from wherever the user picks, and a
                 // tone read from a file is shown to the user before it replaces the live tone.
@@ -291,6 +293,8 @@ class MainActivity : ComponentActivity() {
                                             canUndo = undoSlot != null,
                                             onSave = { showSaveDialog = true },
                                             onTestOrder = { showReorderTest = true },
+                                            onReorderChain = { pendingOrder = it },
+                                            chainRevision = chainRevision,
                                             onUndo = { hw.undoLastSave() },
                                             onDismissSaveStatus = { hw.clearSaveStatus() },
                                             modelChoices = { blk -> models.size; hw.modelChoices(blk) },
@@ -343,12 +347,14 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
 
-                                if (showReorderTest) {
+                                if (showReorderTest || pendingOrder != null) {
                                     val chain = livePreset?.blocks()?.map { it.symbol }.orEmpty()
-                                    if (chain.isEmpty()) showReorderTest = false else io.github.zz9pa.amplifree.ui.graphic.ReorderTestDialog(
-                                        blocks = chain, slotCount = slotCount, suggestedSlot = null,
-                                        onRun = { slot, order -> hw.testChainOrder(slot, order); showReorderTest = false },
-                                        onDismiss = { showReorderTest = false }
+                                    val close = { showReorderTest = false; pendingOrder = null; chainRevision++ }
+                                    if (chain.isEmpty()) close() else io.github.zz9pa.amplifree.ui.graphic.ReorderTestDialog(
+                                        blocks = chain, slotCount = slotCount, suggestedSlot = loadedFrom,
+                                        initialOrder = pendingOrder,
+                                        onRun = { slot, order -> hw.testChainOrder(slot, order); close() },
+                                        onDismiss = { close() }
                                     )
                                 }
 

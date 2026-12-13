@@ -34,10 +34,11 @@ fun ReorderTestDialog(
     blocks: List<String>,
     slotCount: Int,
     suggestedSlot: Int?,
+    initialOrder: List<String>? = null,
     onRun: (slot: Int, order: List<String>) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var order by remember { mutableStateOf(blocks) }
+    var order by remember { mutableStateOf(initialOrder ?: blocks) }
     var slotText by remember { mutableStateOf(suggestedSlot?.toString().orEmpty()) }
     val slot = slotText.toIntOrNull()?.takeIf { it in 0 until slotCount }
     fun move(i: Int, d: Int) {
@@ -61,6 +62,13 @@ fun ReorderTestDialog(
                 OutlinedTextField(
                     value = slotText, onValueChange = { slotText = it.filter(Char::isDigit).take(3) },
                     label = { Text(stringResource(R.string.reorder_slot, slotCount - 1)) },
+                    supportingText = {
+                        Text(stringResource(when {
+                            slot == null -> R.string.reorder_need_slot
+                            order == blocks -> R.string.reorder_need_change
+                            else -> R.string.reorder_ready
+                        }))
+                    },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("reorder_slot")
                 )
