@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main, master, graphic-ui]
+    paths-ignore:
+      - 'materiais/**'
 jobs:
   build:
     runs-on: ubuntu-latest
