@@ -36,7 +36,8 @@ internal object GearPictures {
                 // A Line 6 amp that names a real amp without a picture of its own ends with the photo of its Line 6 product.
                 else listOfNotNull(Equivalences.original(block, model), AMP_PICTURE[model]).map(::asset) + Line6Origins.of(block, model)?.paths().orEmpty()
             "StudioCab", "LiveCab" -> listOfNotNull(Equivalences.original(block, model)).map(::asset)
-            else -> emptyList()
+            // Effects: only the ones drawn as a picture (the rotary speakers) look for it; pedals use their skins.
+            else -> if (block.startsWith("FX")) listOfNotNull(Equivalences.original(block, model)).map(::asset) else emptyList()
         }
     }
 }
