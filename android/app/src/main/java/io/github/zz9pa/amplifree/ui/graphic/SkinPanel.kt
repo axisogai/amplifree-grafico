@@ -182,7 +182,7 @@ internal fun SkinnedPedal(
 ) {
     val floats = block.params.filter { it.isFloat }
     // Wah and volume pedals: the picture tilts with the Position parameter (drag it up and down), with a light strip beside it.
-    val wahPos = if (ArtKinds.forBlock(block.symbol, block.flow) == "WAH") floats.firstOrNull { it.name.startsWith("Position") } else null
+    val wahPos = if (ArtKinds.forBlock(block.symbol, block.flow) == "WAH") (floats.firstOrNull { it.name.startsWith("Position") } ?: if (block.symbol == "VolumePedal") floats.firstOrNull() else null) else null
     val wahRange = wahPos?.let { paramInfo[(block.flow ?: block.symbol) + "." + it.name]?.sliderRange(it.record.asFloat) ?: (0f..1f) } ?: (0f..1f)
     var wahValue by remember(block.symbol, block.flow, revision) { mutableFloatStateOf(wahPos?.record?.asFloat ?: 0f) }
     val wahSpan = (wahRange.endInclusive - wahRange.start).takeIf { it > 0f } ?: 1f

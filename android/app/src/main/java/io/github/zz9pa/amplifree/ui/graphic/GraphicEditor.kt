@@ -462,6 +462,12 @@ private fun BlockPanelCore(
     val original = Equivalences.original(block.symbol, block.flow)
     val pshape = PedalShapes.forOriginal(original)
     val skinKind = ArtKinds.forBlock(block.symbol, block.flow).let { it == "PEDAL" || it == "WAH" || it == "ROTARY" }
+    // The volume pedal wears the Boss expression pedal picture (chassis + treadle, like the wahs).
+    val volumeSkin = rememberSkinAsset(if (block.symbol == "VolumePedal") "skins/boss-expressao" else null)
+    if (volumeSkin != null) {
+        SkinnedPedal(volumeSkin, block, enable, revision, isConnected, paramInfo, style, null, canPickModel, onPickModel, onStepModel, onSetFloat, onSetEnable)
+        return
+    }
     if (skinKind && original != null) {
         val skin = rememberSkin(original)
         if (skin != null) {
