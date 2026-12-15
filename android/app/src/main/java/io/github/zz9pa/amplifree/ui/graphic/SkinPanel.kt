@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
@@ -53,7 +54,9 @@ import org.json.JSONObject
  */
 internal class LoadedSkin(
     val image: ImageBitmap, val spec: SkinSpec, val cropFrom: ImageBitmap = image,
-    val tint: Color? = null, val tintRect: SkinRect? = null, val labels: Boolean = false
+    val tint: Color? = null, val tintRect: SkinRect? = null, val labels: Boolean = false,
+    /** A wah drawn in two parts: the chassis and the treadle (hinged at [hingeY], a fraction of the height), same size as [image]. */
+    val base: ImageBitmap? = null, val top: ImageBitmap? = null, val hingeY: Float = 1f
 )
 
 /** Reads assets/skins/<slug>.png and .json, or null when the original has no skin. */
@@ -90,7 +93,9 @@ internal fun rememberSkinAsset(path: String?): LoadedSkin? {
                 val o = ds!!.getJSONObject(it)
                 SkinDead(o.getDouble("cx").toFloat(), o.getDouble("cy").toFloat(), o.getDouble("r").toFloat())
             }
-            LoadedSkin(bmp.asImageBitmap(), SkinSpec(knobs, t, l, d))
+            val base = runCatching { ctx.assets.open("$path-base.png").use { BitmapFactory.decodeStream(it) }?.asImageBitmap() }.getOrNull()
+            val top = runCatching { ctx.assets.open("$path-topo.png").use { BitmapFactory.decodeStream(it) }?.asImageBitmap() }.getOrNull()
+            LoadedSkin(bmp.asImageBitmap(), SkinSpec(knobs, t, l, d), base = base, top = top, hingeY = j.optDouble("hingeY", 1.0).toFloat())
         }.getOrNull()
     }
 }
@@ -182,6 +187,7 @@ internal fun SkinnedPedal(
     var wahValue by remember(block.symbol, block.flow, revision) { mutableFloatStateOf(wahPos?.record?.asFloat ?: 0f) }
     val wahSpan = (wahRange.endInclusive - wahRange.start).takeIf { it > 0f } ?: 1f
     val wahT = ((wahValue - wahRange.start) / wahSpan).coerceIn(0f, 1f)
+    val splitWah = wahPos != null && skin.base != null && skin.top != null
     val spec = skin.spec
     val assign = remember(block.symbol, block.flow, floats.map { it.name }) {
         Skins.assign(spec.knobs.map { it.match }, floats.map { it.name }, spec.knobs.map { it.strict })
@@ -226,14 +232,22 @@ internal fun SkinnedPedal(
           Box(
             Modifier.matchParentSize().graphicsLayer {
                 // Toe up (value 0): the treadle's face is shorter, hinged at the heel (bottom edge).
-                if (wahPos != null) {
+                if (wahPos != null && !splitWah) {
                     scaleY = 1f - WAH_BAND * (1f - wahT)
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
                 }
             }
           ) {
             Canvas(Modifier.matchParentSize()) {
-                drawImage(skin.image, dstSize = IntSize(size.width.toInt(), size.height.toInt()))
+                if (splitWah) {
+                    // The chassis stays; the treadle turns about the heel: toe up shortens it (we look from above) and brings it a little closer.
+                    val dst = IntSize(size.width.toInt(), size.height.toInt())
+                    drawImage(skin.base!!, dstSize = dst)
+                    val up = 1f - wahT
+                    scale(1f + 0.035f * up, 1f - WAH_LIFT * up, pivot = Offset(size.width / 2f, size.height * skin.hingeY)) {
+                        drawImage(skin.top!!, dstSize = dst)
+                    }
+                } else drawImage(skin.image, dstSize = IntSize(size.width.toInt(), size.height.toInt()))
                 if (skin.tint != null && skin.tintRect != null) {
                     val t = skin.tintRect
                     drawRect(skin.tint, Offset(t.x * size.width, t.y * size.height), androidx.compose.ui.geometry.Size(t.w * size.width, t.h * size.height), blendMode = BlendMode.Color)
@@ -294,7 +308,7 @@ internal fun SkinnedPedal(
                 SkinKnobView(sk, skin, box, block, p, revision, isConnected, paramInfo, onSetFloat)
             }
           }
-            if (wahPos != null) Canvas(Modifier.matchParentSize()) {
+            if (wahPos != null && !splitWah) Canvas(Modifier.matchParentSize()) {
                 // The treadle's front edge shows as a black band along the top when the toe is up, and the face catches the light.
                 val bandH = size.height * WAH_BAND * (1f - wahT)
                 if (bandH > 1f) {
@@ -511,6 +525,9 @@ private fun EqFader(
 
 /** Height of the treadle's front edge, as a fraction of the picture, when the toe is fully up (value 0). */
 private const val WAH_BAND = 0.13f
+
+/** How much shorter the treadle looks (from above) with the toe fully up, for the two-part wahs. */
+private const val WAH_LIFT = 0.2f
 
 /** The strip beside a wah: a column of cyan LED segments that fills from the bottom, with the value (0-100) under it. */
 @Composable
