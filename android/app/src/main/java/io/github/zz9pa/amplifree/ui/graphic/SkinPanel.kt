@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -212,12 +213,6 @@ internal fun SkinnedPedal(
         val pedal: @Composable (Modifier) -> Unit = { mod -> Box(
             mod.aspectRatio(aspect).onSizeChanged { box = it }
                 .then(if (wahPos == null) Modifier else Modifier
-                    .graphicsLayer {
-                        // Toe down tilts the top edge away; the heel is the hinge.
-                        rotationX = (wahT - 0.5f) * 2f * 16f
-                        cameraDistance = 14f * density
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.95f)
-                    }
                     .pointerInput(wahPos.name, wahSpan) {
                         detectVerticalDragGestures(
                             onDragEnd = { wahPos.record.setFloat(wahValue); onSetFloat(block.symbol, wahPos.name, wahValue) },
@@ -228,6 +223,15 @@ internal fun SkinnedPedal(
                         }
                     })
         ) {
+          Box(
+            Modifier.matchParentSize().graphicsLayer {
+                // Toe up (value 0): the treadle's face is shorter, hinged at the heel (bottom edge).
+                if (wahPos != null) {
+                    scaleY = 1f - WAH_BAND * (1f - wahT)
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                }
+            }
+          ) {
             Canvas(Modifier.matchParentSize()) {
                 drawImage(skin.image, dstSize = IntSize(size.width.toInt(), size.height.toInt()))
                 if (skin.tint != null && skin.tintRect != null) {
@@ -289,14 +293,30 @@ internal fun SkinnedPedal(
                 val p = floats[pi]
                 SkinKnobView(sk, skin, box, block, p, revision, isConnected, paramInfo, onSetFloat)
             }
+          }
+            if (wahPos != null) Canvas(Modifier.matchParentSize()) {
+                // The treadle's front edge shows as a black band along the top when the toe is up, and the face catches the light.
+                val bandH = size.height * WAH_BAND * (1f - wahT)
+                if (bandH > 1f) {
+                    drawRoundRect(Color(0xFF0B0B0C), Offset(0f, 0f), androidx.compose.ui.geometry.Size(size.width, bandH + 2f),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * 0.04f, size.width * 0.04f))
+                    val bump = androidx.compose.ui.geometry.Size(size.width * 0.07f, (bandH * 0.12f).coerceAtLeast(2f))
+                    drawRect(Color(0xFFE8E8E8), Offset(size.width * 0.2f, bandH * 0.1f), bump)
+                    drawRect(Color(0xFFE8E8E8), Offset(size.width * 0.73f, bandH * 0.1f), bump)
+                    drawRect(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.20f * (1f - wahT)), Color.Transparent), startY = bandH, endY = size.height * 0.6f),
+                        Offset(0f, bandH), androidx.compose.ui.geometry.Size(size.width, size.height * 0.6f - bandH), blendMode = BlendMode.Plus
+                    )
+                }
+            }
         } }
         if (wahPos != null) {
             Row(
-                Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().widthIn(max = 400.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically
+                Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().widthIn(max = 330.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically
             ) {
                 pedal(Modifier.weight(1f))
-                WahStrip(wahT, Modifier.width(14.dp).fillMaxHeight().padding(vertical = 8.dp).testTag("wah_strip"))
+                WahStrip(wahT, Modifier.width(30.dp).fillMaxHeight().testTag("wah_strip"))
             }
         } else pedal(Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().widthIn(max = 360.dp))
 
@@ -489,26 +509,26 @@ private fun EqFader(
 }
 
 
-/** The light strip beside a wah: it fills from the bottom as the toe goes down. */
+/** Height of the treadle's front edge, as a fraction of the picture, when the toe is fully up (value 0). */
+private const val WAH_BAND = 0.13f
+
+/** The strip beside a wah: a column of cyan LED segments that fills from the bottom, with the value (0-100) under it. */
 @Composable
 private fun WahStrip(t: Float, modifier: Modifier) {
-    val gold = io.github.zz9pa.amplifree.ui.theme.AmpGold
-    Canvas(modifier) {
-        val w = size.width
-        val r = androidx.compose.ui.geometry.CornerRadius(w / 2f, w / 2f)
-        drawRoundRect(Color(0xFF1B1D21), cornerRadius = r)
-        val h = size.height * t
-        if (h > 0f) {
-            val top = size.height - h
-            // soft glow around the lit part, then the lit part itself
-            drawRoundRect(gold.copy(alpha = 0.22f), Offset(-w * 0.5f, top - w * 0.4f), androidx.compose.ui.geometry.Size(w * 2f, h + w * 0.8f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(w, w))
-            drawRoundRect(
-                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFFFE08A), gold, Color(0xFFE0762B)), startY = top, endY = size.height),
-                Offset(0f, top), androidx.compose.ui.geometry.Size(w, h), cornerRadius = r
-            )
+    val cyan = Color(0xFF2CC7F5)
+    val dark = Color(0xFF222A33)
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(Modifier.weight(1f).width(12.dp)) {
+            val n = 13
+            val gap = size.height * 0.018f
+            val h = (size.height - gap * (n - 1)) / n
+            for (i in 0 until n) {                                   // i = 0 is the bottom segment
+                val top = size.height - (i + 1) * h - i * gap
+                val lit = t * n > i + 0.25f
+                if (lit) drawRoundRect(cyan.copy(alpha = 0.25f), Offset(-3f, top - 2f), androidx.compose.ui.geometry.Size(size.width + 6f, h + 4f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(5f, 5f))
+                drawRoundRect(if (lit) cyan else dark, Offset(0f, top), androidx.compose.ui.geometry.Size(size.width, h), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f, 3f))
+            }
         }
-        // the marker: a bright bar where the pedal is now
-        val y = size.height * (1f - t)
-        drawRoundRect(Color.White.copy(alpha = 0.9f), Offset(-w * 0.2f, y - 2f), androidx.compose.ui.geometry.Size(w * 1.4f, 4f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2f, 2f))
+        Text("${(t * 100f).roundToInt()}", color = cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
     }
 }
