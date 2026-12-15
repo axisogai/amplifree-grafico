@@ -55,8 +55,8 @@ import org.json.JSONObject
 internal class LoadedSkin(
     val image: ImageBitmap, val spec: SkinSpec, val cropFrom: ImageBitmap = image,
     val tint: Color? = null, val tintRect: SkinRect? = null, val labels: Boolean = false,
-    /** A wah drawn in two parts: the chassis and the treadle (hinged at [hingeY], a fraction of the height), same size as [image]. */
-    val base: ImageBitmap? = null, val top: ImageBitmap? = null, val hingeY: Float = 1f
+    /** A wah drawn in two parts: the chassis and the treadle (it rocks about a horizontal axis at [pivotY], a fraction of the height), same size as [image]. */
+    val base: ImageBitmap? = null, val top: ImageBitmap? = null, val pivotY: Float = 0.5f
 )
 
 /** Reads assets/skins/<slug>.png and .json, or null when the original has no skin. */
@@ -64,7 +64,10 @@ internal class LoadedSkin(
 internal fun rememberSkin(original: String?): LoadedSkin? = rememberSkinAsset(original?.let { "skins/" + (SKIN_ALIAS[it] ?: Skins.slug(it)) })
 
 /** Originals that share another one's picture: the Chrome wah wears the Chrome Custom skin. */
-private val SKIN_ALIAS = mapOf("Vox - V847 (reissue of 1967 Vox V846)" to "vox-modded-v847")
+private val SKIN_ALIAS = mapOf(
+    "Vox - V847 (reissue of 1967 Vox V846)" to "vox-modded-v847",
+    "Jen Electronics - Cry Baby Super" to "arbiter-cry-baby"
+)
 
 /** Reads assets/<path>.png and <path>.json (the picture and where its controls are), or null when missing. */
 @Composable
@@ -95,7 +98,7 @@ internal fun rememberSkinAsset(path: String?): LoadedSkin? {
             }
             val base = runCatching { ctx.assets.open("$path-base.png").use { BitmapFactory.decodeStream(it) }?.asImageBitmap() }.getOrNull()
             val top = runCatching { ctx.assets.open("$path-topo.png").use { BitmapFactory.decodeStream(it) }?.asImageBitmap() }.getOrNull()
-            LoadedSkin(bmp.asImageBitmap(), SkinSpec(knobs, t, l, d), base = base, top = top, hingeY = j.optDouble("hingeY", 1.0).toFloat())
+            LoadedSkin(bmp.asImageBitmap(), SkinSpec(knobs, t, l, d), base = base, top = top, pivotY = j.optDouble("pivotY", 0.5).toFloat())
         }.getOrNull()
     }
 }
@@ -215,6 +218,8 @@ internal fun SkinnedPedal(
         Spacer(Modifier.height(4.dp))
 
         val aspect = skin.image.width.toFloat() / skin.image.height
+        // Keep the whole pedal on screen: its height never exceeds about half the screen.
+        val maxPedalH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.5f).dp
         var box by remember { mutableStateOf(IntSize.Zero) }
         val pedal: @Composable (Modifier) -> Unit = { mod -> Box(
             mod.aspectRatio(aspect).onSizeChanged { box = it }
@@ -239,15 +244,8 @@ internal fun SkinnedPedal(
             }
           ) {
             Canvas(Modifier.matchParentSize()) {
-                if (splitWah) {
-                    // The chassis stays; the treadle turns about the heel: toe up shortens it (we look from above) and brings it a little closer.
-                    val dst = IntSize(size.width.toInt(), size.height.toInt())
-                    drawImage(skin.base!!, dstSize = dst)
-                    val up = 1f - wahT
-                    scale(1f + 0.035f * up, 1f - WAH_LIFT * up, pivot = Offset(size.width / 2f, size.height * skin.hingeY)) {
-                        drawImage(skin.top!!, dstSize = dst)
-                    }
-                } else drawImage(skin.image, dstSize = IntSize(size.width.toInt(), size.height.toInt()))
+                // Two-part wah: the chassis here, the treadle is the rocking picture drawn after this canvas.
+                drawImage(if (splitWah) skin.base!! else skin.image, dstSize = IntSize(size.width.toInt(), size.height.toInt()))
                 if (skin.tint != null && skin.tintRect != null) {
                     val t = skin.tintRect
                     drawRect(skin.tint, Offset(t.x * size.width, t.y * size.height), androidx.compose.ui.geometry.Size(t.w * size.width, t.h * size.height), blendMode = BlendMode.Color)
@@ -281,6 +279,19 @@ internal fun SkinnedPedal(
                         drawText(tl, topLeft = Offset(sk.cx * size.width - tl.size.width / 2f, sk.cy * size.height + sk.r * size.width + 4f))
                     }
                 }
+            }
+            if (splitWah) {
+                // The treadle rocks like a seesaw about its middle: toe up (value 0) tilts it one way, toe down the other, seen in perspective.
+                val dens = LocalDensity.current.density
+                androidx.compose.foundation.Image(
+                    skin.top!!, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
+                    colorFilter = if (on) null else androidx.compose.ui.graphics.ColorFilter.tint(Color.Black.copy(alpha = 0.45f), BlendMode.SrcAtop),
+                    modifier = Modifier.matchParentSize().graphicsLayer {
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, skin.pivotY)
+                        rotationX = WAH_TILT_SIGN * (WAH_TILT_UP * (1f - wahT) - WAH_TILT_DOWN * wahT)
+                        cameraDistance = 14f * dens * 12f
+                    }
+                )
             }
             // Whole-pedal / footswitch area turns the effect on and off.
             spec.toggle?.let { t ->
@@ -326,13 +337,13 @@ internal fun SkinnedPedal(
         } }
         if (wahPos != null) {
             Row(
-                Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().widthIn(max = 330.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+                Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().widthIn(max = minOf(330.dp, maxPedalH * aspect + 40.dp)).height(androidx.compose.foundation.layout.IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically
             ) {
                 pedal(Modifier.weight(1f))
                 WahStrip(wahT, Modifier.width(30.dp).fillMaxHeight().testTag("wah_strip"))
             }
-        } else pedal(Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().widthIn(max = 360.dp))
+        } else pedal(Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().widthIn(max = minOf(360.dp, maxPedalH * aspect)))
 
         if (enable != null) {
             Spacer(Modifier.height(4.dp))
@@ -527,7 +538,11 @@ private fun EqFader(
 private const val WAH_BAND = 0.13f
 
 /** How much shorter the treadle looks (from above) with the toe fully up, for the two-part wahs. */
-private const val WAH_LIFT = 0.2f
+private const val WAH_TILT_UP = 17f
+private const val WAH_TILT_DOWN = 9f
+
+/** +1 or -1: which way the treadle's top edge leans when the toe is up. */
+private const val WAH_TILT_SIGN = -1f
 
 /** The strip beside a wah: a column of cyan LED segments that fills from the bottom, with the value (0-100) under it. */
 @Composable
