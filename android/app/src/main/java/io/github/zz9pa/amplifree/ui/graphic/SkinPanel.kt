@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -174,12 +175,18 @@ internal fun SkinnedPedal(
     graphicEq: Boolean = false
 ) {
     val floats = block.params.filter { it.isFloat }
+    // Wah and volume pedals: the picture tilts with the Position parameter (drag it up and down), with a light strip beside it.
+    val wahPos = if (ArtKinds.forBlock(block.symbol, block.flow) == "WAH") floats.firstOrNull { it.name.startsWith("Position") } else null
+    val wahRange = wahPos?.let { paramInfo[(block.flow ?: block.symbol) + "." + it.name]?.sliderRange(it.record.asFloat) ?: (0f..1f) } ?: (0f..1f)
+    var wahValue by remember(block.symbol, block.flow, revision) { mutableFloatStateOf(wahPos?.record?.asFloat ?: 0f) }
+    val wahSpan = (wahRange.endInclusive - wahRange.start).takeIf { it > 0f } ?: 1f
+    val wahT = ((wahValue - wahRange.start) / wahSpan).coerceIn(0f, 1f)
     val spec = skin.spec
     val assign = remember(block.symbol, block.flow, floats.map { it.name }) {
         Skins.assign(spec.knobs.map { it.match }, floats.map { it.name }, spec.knobs.map { it.strict })
     }
     val faderParams = if (graphicEq) floats.take(GenericPedal.MAX_FADERS) else emptyList()
-    val extra = if (graphicEq) floats.drop(GenericPedal.MAX_FADERS) else floats.filterIndexed { i, _ -> i !in assign.filterNotNull() }
+    val extra = if (graphicEq) floats.drop(GenericPedal.MAX_FADERS) else floats.filterIndexed { i, f -> i !in assign.filterNotNull() && f !== wahPos }
     var on by rememberSaveable(block.symbol, revision) { mutableStateOf(enable?.record?.asBool ?: true) }
     val uriHandler = LocalUriHandler.current
     val title = block.flow?.let { ModelNames.name(it) } ?: BlockInfo.caption(block.symbol)
@@ -202,9 +209,24 @@ internal fun SkinnedPedal(
 
         val aspect = skin.image.width.toFloat() / skin.image.height
         var box by remember { mutableStateOf(IntSize.Zero) }
-        Box(
-            Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().widthIn(max = 360.dp)
-                .aspectRatio(aspect).onSizeChanged { box = it }
+        val pedal: @Composable (Modifier) -> Unit = { mod -> Box(
+            mod.aspectRatio(aspect).onSizeChanged { box = it }
+                .then(if (wahPos == null) Modifier else Modifier
+                    .graphicsLayer {
+                        // Toe down tilts the top edge away; the heel is the hinge.
+                        rotationX = (wahT - 0.5f) * 2f * 16f
+                        cameraDistance = 14f * density
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.95f)
+                    }
+                    .pointerInput(wahPos.name, wahSpan) {
+                        detectVerticalDragGestures(
+                            onDragEnd = { wahPos.record.setFloat(wahValue); onSetFloat(block.symbol, wahPos.name, wahValue) },
+                            onDragCancel = { wahPos.record.setFloat(wahValue); onSetFloat(block.symbol, wahPos.name, wahValue) }
+                        ) { change, dy ->
+                            change.consume()
+                            wahValue = (wahValue + dy / size.height.coerceAtLeast(1) * wahSpan).coerceIn(wahRange.start, wahRange.endInclusive)
+                        }
+                    })
         ) {
             Canvas(Modifier.matchParentSize()) {
                 drawImage(skin.image, dstSize = IntSize(size.width.toInt(), size.height.toInt()))
@@ -267,7 +289,16 @@ internal fun SkinnedPedal(
                 val p = floats[pi]
                 SkinKnobView(sk, skin, box, block, p, revision, isConnected, paramInfo, onSetFloat)
             }
-        }
+        } }
+        if (wahPos != null) {
+            Row(
+                Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().widthIn(max = 400.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically
+            ) {
+                pedal(Modifier.weight(1f))
+                WahStrip(wahT, Modifier.width(14.dp).fillMaxHeight().padding(vertical = 8.dp).testTag("wah_strip"))
+            }
+        } else pedal(Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().widthIn(max = 360.dp))
 
         if (enable != null) {
             Spacer(Modifier.height(4.dp))
@@ -454,5 +485,30 @@ private fun EqFader(
             Offset(size.width * 0.06f, capTop), androidx.compose.ui.geometry.Size(size.width * 0.88f, capH), androidx.compose.ui.geometry.CornerRadius(6f)
         )
         drawLine(dark, Offset(size.width * 0.14f, cy), Offset(size.width * 0.86f, cy), 3f, StrokeCap.Round)
+    }
+}
+
+
+/** The light strip beside a wah: it fills from the bottom as the toe goes down. */
+@Composable
+private fun WahStrip(t: Float, modifier: Modifier) {
+    val gold = io.github.zz9pa.amplifree.ui.theme.AmpGold
+    Canvas(modifier) {
+        val w = size.width
+        val r = androidx.compose.ui.geometry.CornerRadius(w / 2f, w / 2f)
+        drawRoundRect(Color(0xFF1B1D21), cornerRadius = r)
+        val h = size.height * t
+        if (h > 0f) {
+            val top = size.height - h
+            // soft glow around the lit part, then the lit part itself
+            drawRoundRect(gold.copy(alpha = 0.22f), Offset(-w * 0.5f, top - w * 0.4f), androidx.compose.ui.geometry.Size(w * 2f, h + w * 0.8f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(w, w))
+            drawRoundRect(
+                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFFFE08A), gold, Color(0xFFE0762B)), startY = top, endY = size.height),
+                Offset(0f, top), androidx.compose.ui.geometry.Size(w, h), cornerRadius = r
+            )
+        }
+        // the marker: a bright bar where the pedal is now
+        val y = size.height * (1f - t)
+        drawRoundRect(Color.White.copy(alpha = 0.9f), Offset(-w * 0.2f, y - 2f), androidx.compose.ui.geometry.Size(w * 1.4f, 4f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2f, 2f))
     }
 }
