@@ -29,6 +29,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -225,12 +228,24 @@ internal fun SkinnedPedal(
             mod.aspectRatio(aspect).onSizeChanged { box = it }
                 .then(if (wahPos == null) Modifier else Modifier
                     .pointerInput(wahPos.name, wahSpan) {
-                        detectVerticalDragGestures(
-                            onDragEnd = { wahPos.record.setFloat(wahValue); onSetFloat(block.symbol, wahPos.name, wahValue) },
-                            onDragCancel = { wahPos.record.setFloat(wahValue); onSetFloat(block.symbol, wahPos.name, wahValue) }
-                        ) { change, dy ->
-                            change.consume()
-                            wahValue = (wahValue + dy / size.height.coerceAtLeast(1) * wahSpan).coerceIn(wahRange.start, wahRange.endInclusive)
+                        // Watches the touch before the footswitch overlay and the page scroll see it; a tap still reaches the switch.
+                        androidx.compose.foundation.gestures.awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                            var moved = 0f
+                            var dragging = false
+                            while (true) {
+                                val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                if (ch.changedToUpIgnoreConsumed()) break
+                                val dy = ch.position.y - ch.previousPosition.y
+                                moved += dy
+                                if (!dragging && kotlin.math.abs(moved) > viewConfiguration.touchSlop) dragging = true
+                                if (dragging) {
+                                    ch.consume()
+                                    wahValue = (wahValue + dy / size.height.coerceAtLeast(1) * wahSpan * 1.6f).coerceIn(wahRange.start, wahRange.endInclusive)
+                                }
+                            }
+                            if (dragging) { wahPos.record.setFloat(wahValue); onSetFloat(block.symbol, wahPos.name, wahValue) }
                         }
                     })
         ) {
@@ -282,15 +297,27 @@ internal fun SkinnedPedal(
             }
             if (splitWah) {
                 // The treadle rocks like a seesaw about its middle: toe up (value 0) tilts it one way, toe down the other, seen in perspective.
+                val lean = 1f - 2f * wahT // +1 toe up, 0 flat, -1 toe down
                 androidx.compose.foundation.Image(
                     skin.top!!, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
                     colorFilter = if (on) null else androidx.compose.ui.graphics.ColorFilter.tint(Color.Black.copy(alpha = 0.45f), BlendMode.SrcAtop),
-                    modifier = Modifier.matchParentSize().graphicsLayer {
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, skin.pivotY)
-                        rotationX = WAH_TILT_SIGN * WAH_TILT * (1f - 2f * wahT)
-                        // A far camera keeps the perspective gentle, so the picture rocks instead of warping.
-                        cameraDistance = 6f * size.height
-                    }
+                    modifier = Modifier.matchParentSize()
+                        .graphicsLayer {
+                            // Seen from above, a tilted treadle is a little shorter (cos) and slides along the pedal; it never grows, so it stays inside the chassis.
+                            val a = Math.toRadians((WAH_TILT * lean).toDouble())
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, skin.pivotY)
+                            scaleY = kotlin.math.cos(a).toFloat()
+                            translationY = WAH_TILT_SIGN * WAH_SLIDE * size.height * kotlin.math.sin(a).toFloat()
+                            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                        }
+                        .drawWithContent {
+                            drawContent()
+                            // Light catches the raised end and the lowered end goes darker, only over the treadle's own pixels.
+                            val k = lean.coerceIn(-1f, 1f)
+                            val top = if (k >= 0f) Color.White.copy(alpha = 0.22f * k) else Color.Black.copy(alpha = -0.30f * k)
+                            val bottom = if (k >= 0f) Color.Black.copy(alpha = 0.20f * k) else Color.White.copy(alpha = -0.18f * k)
+                            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, Color.Transparent, bottom)), blendMode = BlendMode.SrcAtop)
+                        }
                 )
             }
             // Whole-pedal / footswitch area turns the effect on and off.
@@ -539,7 +566,10 @@ private const val WAH_BAND = 0.13f
 
 /** How much shorter the treadle looks (from above) with the toe fully up, for the two-part wahs. */
 /** Degrees the treadle rocks to each side (toe up: +, toe down: -). */
-private const val WAH_TILT = 20f
+private const val WAH_TILT = 28f
+
+/** How far the treadle slides along the pedal at full tilt, as a fraction of the picture height. */
+private const val WAH_SLIDE = 0.05f
 
 /** +1 or -1: which way the treadle's top edge leans when the toe is up. */
 private const val WAH_TILT_SIGN = -1f
