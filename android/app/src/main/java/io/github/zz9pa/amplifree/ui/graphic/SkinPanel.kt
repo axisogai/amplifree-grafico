@@ -282,14 +282,14 @@ internal fun SkinnedPedal(
             }
             if (splitWah) {
                 // The treadle rocks like a seesaw about its middle: toe up (value 0) tilts it one way, toe down the other, seen in perspective.
-                val dens = LocalDensity.current.density
                 androidx.compose.foundation.Image(
                     skin.top!!, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
                     colorFilter = if (on) null else androidx.compose.ui.graphics.ColorFilter.tint(Color.Black.copy(alpha = 0.45f), BlendMode.SrcAtop),
                     modifier = Modifier.matchParentSize().graphicsLayer {
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, skin.pivotY)
-                        rotationX = WAH_TILT_SIGN * (WAH_TILT_UP * (1f - wahT) - WAH_TILT_DOWN * wahT)
-                        cameraDistance = 14f * dens * 12f
+                        rotationX = WAH_TILT_SIGN * WAH_TILT * (1f - 2f * wahT)
+                        // A far camera keeps the perspective gentle, so the picture rocks instead of warping.
+                        cameraDistance = 6f * size.height
                     }
                 )
             }
@@ -337,13 +337,13 @@ internal fun SkinnedPedal(
         } }
         if (wahPos != null) {
             Row(
-                Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().widthIn(max = minOf(330.dp, maxPedalH * aspect + 40.dp)).height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+                Modifier.align(Alignment.CenterHorizontally).widthIn(max = minOf(330.dp, maxPedalH * aspect + 40.dp)).fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically
             ) {
                 pedal(Modifier.weight(1f))
                 WahStrip(wahT, Modifier.width(30.dp).fillMaxHeight().testTag("wah_strip"))
             }
-        } else pedal(Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().widthIn(max = minOf(360.dp, maxPedalH * aspect)))
+        } else pedal(Modifier.align(Alignment.CenterHorizontally).widthIn(max = minOf(360.dp, maxPedalH * aspect)).fillMaxWidth())
 
         if (enable != null) {
             Spacer(Modifier.height(4.dp))
@@ -538,8 +538,8 @@ private fun EqFader(
 private const val WAH_BAND = 0.13f
 
 /** How much shorter the treadle looks (from above) with the toe fully up, for the two-part wahs. */
-private const val WAH_TILT_UP = 17f
-private const val WAH_TILT_DOWN = 9f
+/** Degrees the treadle rocks to each side (toe up: +, toe down: -). */
+private const val WAH_TILT = 20f
 
 /** +1 or -1: which way the treadle's top edge leans when the toe is up. */
 private const val WAH_TILT_SIGN = -1f
