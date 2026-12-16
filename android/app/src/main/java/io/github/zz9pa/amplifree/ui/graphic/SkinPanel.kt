@@ -30,6 +30,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.layout.ContentScale
@@ -229,7 +230,7 @@ internal fun SkinnedPedal(
                 .then(if (wahPos == null) Modifier else Modifier
                     .pointerInput(wahPos.name, wahSpan) {
                         // Watches the touch before the footswitch overlay and the page scroll see it; a tap still reaches the switch.
-                        androidx.compose.foundation.gestures.awaitEachGesture {
+                        awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                             var moved = 0f
                             var dragging = false
