@@ -63,7 +63,7 @@ internal class LoadedSkin(
     val image: ImageBitmap, val spec: SkinSpec, val cropFrom: ImageBitmap = image,
     val tint: Color? = null, val tintRect: SkinRect? = null, val labels: Boolean = false,
     /** A wah drawn in two parts: the chassis and the treadle (it rocks about a horizontal axis at [pivotY], a fraction of the height), same size as [image]. */
-    val base: ImageBitmap? = null, val top: ImageBitmap? = null, val pivotY: Float = 0.5f
+    val base: ImageBitmap? = null, val top: ImageBitmap? = null, val pivotY: Float = 0.9f, val topY: Float = 0.05f
 )
 
 /** Reads assets/skins/<slug>.png and .json, or null when the original has no skin. */
@@ -105,7 +105,7 @@ internal fun rememberSkinAsset(path: String?): LoadedSkin? {
             }
             val base = runCatching { ctx.assets.open("$path-base.png").use { BitmapFactory.decodeStream(it) }?.asImageBitmap() }.getOrNull()
             val top = runCatching { ctx.assets.open("$path-topo.png").use { BitmapFactory.decodeStream(it) }?.asImageBitmap() }.getOrNull()
-            LoadedSkin(bmp.asImageBitmap(), SkinSpec(knobs, t, l, d), base = base, top = top, pivotY = j.optDouble("pivotY", 0.5).toFloat())
+            LoadedSkin(bmp.asImageBitmap(), SkinSpec(knobs, t, l, d), base = base, top = top, pivotY = j.optDouble("pivotY", 0.9).toFloat(), topY = j.optDouble("topY", 0.05).toFloat())
         }.getOrNull()
     }
 }
@@ -305,18 +305,19 @@ internal fun SkinnedPedal(
                 val topBmp = remember(skin.top) { skin.top!!.asAndroidBitmap() }
                 val paint = remember { android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.ANTI_ALIAS_FLAG) }
                 Canvas(Modifier.matchParentSize()) {
-                    // The treadle seen from above while it rocks: the end that goes away narrows and the whole plate gets a little shorter,
-                    // so it only ever shrinks inside the chassis. Drawn as a warped mesh, rows from the toe (top) to the heel.
+                    // The supplied art is the pedal pressed down (toe down, value at its maximum). Letting the toe up makes the toe end
+                    // rise and widen while the heel end stays put, so the treadle grows a little towards the top.
                     val rows = 24
                     val verts = FloatArray((rows + 1) * 2 * 2)
-                    val c = WAH_REST_H - WAH_SHORTEN * kotlin.math.abs(lean)
-                    val pv = skin.pivotY
+                    val up = 1f - wahT
+                    val heel = skin.pivotY
                     for (r in 0..rows) {
                         val v = r / rows.toFloat()
-                        val narrow = WAH_REST_W - WAH_NARROW * 0.5f * (kotlin.math.abs(lean) + WAH_TILT_SIGN * lean * (2f * v - 1f))
-                        val y = (pv + (v - pv) * c) * size.height
-                        val x0 = size.width * (0.5f - 0.5f * narrow)
-                        val x1 = size.width * (0.5f + 0.5f * narrow)
+                        val w = ((heel - v) / (heel - skin.topY).coerceAtLeast(0.01f)).coerceIn(0f, 1f) // 0 at the heel end, 1 at the toe end
+                        val y = (if (v < heel) heel - (heel - v) * (1f + WAH_RISE * up) else v) * size.height
+                        val sx = 1f + WAH_WIDEN * up * w
+                        val x0 = size.width * (0.5f - 0.5f * sx)
+                        val x1 = size.width * (0.5f + 0.5f * sx)
                         verts[r * 4] = x0; verts[r * 4 + 1] = y; verts[r * 4 + 2] = x1; verts[r * 4 + 3] = y
                     }
                     paint.colorFilter = if (on) null else android.graphics.PorterDuffColorFilter(android.graphics.Color.argb(115, 0, 0, 0), android.graphics.PorterDuff.Mode.SRC_ATOP)
@@ -568,15 +569,11 @@ private fun EqFader(
 private const val WAH_BAND = 0.13f
 
 /** How much shorter the treadle looks (from above) with the toe fully up, for the two-part wahs. */
-/** How much the far end of the treadle narrows, and how much shorter the whole plate gets, at full tilt (fractions). */
-private const val WAH_NARROW = 0.07f
-private const val WAH_SHORTEN = 0.015f
+/** With the toe fully up: how much taller the treadle gets and how much wider its toe end gets (fractions of the pressed art). */
+private const val WAH_RISE = 0.07f
+private const val WAH_WIDEN = 0.06f
 
-/** The treadle at rest is drawn a little smaller than the supplied art, so it sits inside the chassis and leaves the logo plate visible. */
-private const val WAH_REST_W = 0.97f
-private const val WAH_REST_H = 0.95f
-
-/** +1 or -1: which end narrows when the toe is up (+1: the heel end). */
+/** Kept for the mesh helpers; no longer used. */
 private const val WAH_TILT_SIGN = 1f
 
 /** The strip beside a wah: a column of cyan LED segments that fills from the bottom, with the value (0-100) under it. */
