@@ -29,6 +29,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -299,27 +301,26 @@ internal fun SkinnedPedal(
             if (splitWah) {
                 // The treadle rocks like a seesaw about its middle: toe up (value 0) tilts it one way, toe down the other, seen in perspective.
                 val lean = 1f - 2f * wahT // +1 toe up, 0 flat, -1 toe down
-                androidx.compose.foundation.Image(
-                    skin.top!!, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
-                    colorFilter = if (on) null else androidx.compose.ui.graphics.ColorFilter.tint(Color.Black.copy(alpha = 0.45f), BlendMode.SrcAtop),
-                    modifier = Modifier.matchParentSize()
-                        .graphicsLayer {
-                            // Seen from above, a tilted treadle is a little shorter (cos) and slides along the pedal; it never grows, so it stays inside the chassis.
-                            val a = Math.toRadians((WAH_TILT * lean).toDouble())
-                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, skin.pivotY)
-                            scaleY = kotlin.math.cos(a).toFloat()
-                            translationY = WAH_TILT_SIGN * WAH_SLIDE * size.height * kotlin.math.sin(a).toFloat()
-                            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-                        }
-                        .drawWithContent {
-                            drawContent()
-                            // Light catches the raised end and the lowered end goes darker, only over the treadle's own pixels.
-                            val k = lean.coerceIn(-1f, 1f)
-                            val top = if (k >= 0f) Color.White.copy(alpha = 0.22f * k) else Color.Black.copy(alpha = -0.30f * k)
-                            val bottom = if (k >= 0f) Color.Black.copy(alpha = 0.20f * k) else Color.White.copy(alpha = -0.18f * k)
-                            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, Color.Transparent, bottom)), blendMode = BlendMode.SrcAtop)
-                        }
-                )
+                val topBmp = remember(skin.top) { skin.top!!.asAndroidBitmap() }
+                val paint = remember { android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.ANTI_ALIAS_FLAG) }
+                Canvas(Modifier.matchParentSize()) {
+                    // The treadle seen from above while it rocks: the end that goes away narrows and the whole plate gets a little shorter,
+                    // so it only ever shrinks inside the chassis. Drawn as a warped mesh, rows from the toe (top) to the heel.
+                    val rows = 24
+                    val verts = FloatArray((rows + 1) * 2 * 2)
+                    val c = 1f - WAH_SHORTEN * kotlin.math.abs(lean)
+                    val pv = skin.pivotY
+                    for (r in 0..rows) {
+                        val v = r / rows.toFloat()
+                        val narrow = 1f - WAH_NARROW * 0.5f * (kotlin.math.abs(lean) + WAH_TILT_SIGN * lean * (2f * v - 1f))
+                        val y = (pv + (v - pv) * c) * size.height
+                        val x0 = size.width * (0.5f - 0.5f * narrow)
+                        val x1 = size.width * (0.5f + 0.5f * narrow)
+                        verts[r * 4] = x0; verts[r * 4 + 1] = y; verts[r * 4 + 2] = x1; verts[r * 4 + 3] = y
+                    }
+                    paint.colorFilter = if (on) null else android.graphics.PorterDuffColorFilter(android.graphics.Color.argb(115, 0, 0, 0), android.graphics.PorterDuff.Mode.SRC_ATOP)
+                    drawIntoCanvas { it.nativeCanvas.drawBitmapMesh(topBmp, 1, rows, verts, 0, null, 0, paint) }
+                }
             }
             // Whole-pedal / footswitch area turns the effect on and off.
             spec.toggle?.let { t ->
@@ -566,14 +567,12 @@ private fun EqFader(
 private const val WAH_BAND = 0.13f
 
 /** How much shorter the treadle looks (from above) with the toe fully up, for the two-part wahs. */
-/** Degrees the treadle rocks to each side (toe up: +, toe down: -). */
-private const val WAH_TILT = 28f
+/** How much the far end of the treadle narrows, and how much shorter the whole plate gets, at full tilt (fractions). */
+private const val WAH_NARROW = 0.14f
+private const val WAH_SHORTEN = 0.07f
 
-/** How far the treadle slides along the pedal at full tilt, as a fraction of the picture height. */
-private const val WAH_SLIDE = 0.05f
-
-/** +1 or -1: which way the treadle's top edge leans when the toe is up. */
-private const val WAH_TILT_SIGN = -1f
+/** +1 or -1: which end narrows when the toe is up (+1: the heel end). */
+private const val WAH_TILT_SIGN = 1f
 
 /** The strip beside a wah: a column of cyan LED segments that fills from the bottom, with the value (0-100) under it. */
 @Composable
