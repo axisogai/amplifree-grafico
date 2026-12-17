@@ -309,11 +309,11 @@ internal fun SkinnedPedal(
                     // so it only ever shrinks inside the chassis. Drawn as a warped mesh, rows from the toe (top) to the heel.
                     val rows = 24
                     val verts = FloatArray((rows + 1) * 2 * 2)
-                    val c = 1f - WAH_SHORTEN * kotlin.math.abs(lean)
+                    val c = WAH_REST_H - WAH_SHORTEN * kotlin.math.abs(lean)
                     val pv = skin.pivotY
                     for (r in 0..rows) {
                         val v = r / rows.toFloat()
-                        val narrow = 1f - WAH_NARROW * 0.5f * (kotlin.math.abs(lean) + WAH_TILT_SIGN * lean * (2f * v - 1f))
+                        val narrow = WAH_REST_W - WAH_NARROW * 0.5f * (kotlin.math.abs(lean) + WAH_TILT_SIGN * lean * (2f * v - 1f))
                         val y = (pv + (v - pv) * c) * size.height
                         val x0 = size.width * (0.5f - 0.5f * narrow)
                         val x1 = size.width * (0.5f + 0.5f * narrow)
@@ -569,8 +569,12 @@ private const val WAH_BAND = 0.13f
 
 /** How much shorter the treadle looks (from above) with the toe fully up, for the two-part wahs. */
 /** How much the far end of the treadle narrows, and how much shorter the whole plate gets, at full tilt (fractions). */
-private const val WAH_NARROW = 0.14f
-private const val WAH_SHORTEN = 0.07f
+private const val WAH_NARROW = 0.07f
+private const val WAH_SHORTEN = 0.015f
+
+/** The treadle at rest is drawn a little smaller than the supplied art, so it sits inside the chassis and leaves the logo plate visible. */
+private const val WAH_REST_W = 0.97f
+private const val WAH_REST_H = 0.95f
 
 /** +1 or -1: which end narrows when the toe is up (+1: the heel end). */
 private const val WAH_TILT_SIGN = 1f
