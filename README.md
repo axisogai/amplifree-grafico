@@ -154,6 +154,61 @@ device that is paired but not connected.
 | `tools/` | Small Python helpers for studying the protocol |
 | `docs/` | The tone file format, and an independent review of the Bluetooth code |
 
+## AI / Graphify knowledge map
+
+This README is the primary documentation entry point for Graphify. The current Graphify Free plan indexes repository code but only `README.md` from the documentation set. Keep this section accurate as the app evolves; do not assume that every file in `docs/` or every historical decision is represented in the graph.
+
+### Project identity and scope
+
+This repository is the **Amplifree graphic Android fork** for Line 6 AMPLIFi. It is distinct from the AmpAll multiplatform project and from the BOSS GT-1 Pedalboard. Preserve upstream behavior and clearly identify fork-specific additions.
+
+### Key areas and navigation
+
+- `android/` — Android app source; Kotlin and Jetpack Compose.
+- `android/app/src/main/java/` — application implementation; use Graphify to locate exact packages, screens, Bluetooth/protocol classes, tone models and codecs before editing.
+- `android/app/src/test/` — unit and UI tests. Search for existing fixtures and regression coverage before adding new tests.
+- `tools/` — protocol research helpers; inspect each script before execution.
+- `docs/TONE_FORMAT.md` — JSON tone format and import/export contract.
+- `NOTICE.md` — provenance and licensing notes for names and other permitted material.
+- `.github/workflows/build-apk.yml` — authoritative CI test/build workflow.
+- `ui/graphic` (where present in the source tree) — original graphic artwork and visual components; preserve the project's original-artwork policy.
+
+### Functional boundaries and invariants
+
+- Bluetooth Serial Port Profile is the control transport. Do not assume USB control support.
+- Device-specific symbol tables and preset data are read from the connected amplifier at runtime; do not hardcode unverified device-specific data.
+- Keep the graphic editor and original list editor compatible; the user can switch between them.
+- Preserve tone import/export validation, unsaved-change confirmation and the distinction between applying a tone to the live editor versus saving a tone to an amplifier slot.
+- The local tone library is private app storage and is not a cloud library.
+- Offline cached tone display is view-only; do not send commands based on cached data.
+- Do not add internet, microphone, location, cloud or Line 6 server dependencies without an explicit product decision.
+- Preserve accessibility, including TalkBack knob adjustment and adequate navigation targets.
+- Equipment names identify modeled gear; visual artwork must remain original and must not introduce copied product images, logos, manuals, firmware or proprietary assets.
+
+### Hardware safety and evidence
+
+- Distinguish source-level behavior, automated tests, tests against one amplifier model and validation against other hardware.
+- Never send state-changing commands to a physical amplifier during development unless the user explicitly authorizes that exact test.
+- For any authorized save/write test, preserve the backup/read-back/undo safeguards and verify the result.
+- A successful build or unit test does not prove compatibility with every AMPLIFi model or Android device.
+
+### Graphify workflow for future tasks
+
+1. Confirm the indexed repository and commit with Graphify; the index may be older than the current Git branch.
+2. Use natural-language graph queries to locate the UI flow, Bluetooth session, protocol framing, symbol/preset model, tone codec and relevant tests.
+3. Use symbol lookup, dependency/impact queries and linked-test discovery to narrow the files that need inspection.
+4. Read the current source files and documentation only for the relevant implementation details; the graph is a navigation and context-reduction tool, not the source of truth for unindexed or changed files.
+5. Run focused unit/UI tests and the GitHub Actions workflow. Record the exact commit and validation scope.
+6. Save durable, verified design decisions and caveats to Graphify memory when available. Keep this README as the stable project overview.
+
+### Build and verification
+
+Use the commands and toolchain stated in the Building section and the workflow in `.github/workflows/build-apk.yml`. Run the tests before building, and report whether validation was automated, emulator-based or performed on physical hardware. Never imply physical validation unless it actually happened.
+
+### Keeping the graph useful
+
+Update this README whenever project purpose, architecture, major source paths, build/test commands, protocol boundaries, safety constraints or feature status changes. Keep stable repository-relative paths and concise descriptions. Do not paste entire source files here; describe their roles and relationships so Graphify can direct future work to the smallest relevant context.
+
 ## Licence
 
 Apache License 2.0 - see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
