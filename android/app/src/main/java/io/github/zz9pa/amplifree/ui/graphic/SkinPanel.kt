@@ -231,7 +231,7 @@ internal fun SkinnedPedal(
         val pedal: @Composable (Modifier) -> Unit = { mod -> Box(
             mod.aspectRatio(aspect).onSizeChanged { box = it }
                 .then(if (wahPos == null) Modifier else Modifier
-                    .pointerInput(wahPos.name, wahSpan) {
+                    .pointerInput(block.symbol, block.flow, revision, wahPos.name, wahSpan, wahRange.start) {
                         // Watches the touch before the footswitch overlay and the page scroll see it; a tap still reaches the switch.
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
