@@ -1453,15 +1453,35 @@ class AmplifiBluetoothManager(private val context: Context) {
             _saveStatus.value = if (verified) "Saved to slot $index as \"$name\""
                                 else "Stored in slot $index, but reading it back didn't match. Check it on the amp."
             if (reorder != null) {
-                // Load the slot back and say which order the amp now reports.
+                // Load the slot back and say which order the amp now reports (and, if it fails, where it failed).
                 val r = call(lib, AmplifiProtocol.CMD_LIB_LOAD_HARDWARE_PRESET, AmplifiProtocol.u32(index), 8_000)
-                delay(300)
-                val read = r != null && r.result == 0 && readLivePreset()
-                val now = _livePreset.value?.blocks()?.map { it.symbol }.orEmpty()
-                Log.i(TAG, "reorder test: sent=$reorder loaded=${r?.result} read=$read now=$now")
+                var liveRes: Int? = null
+                var liveSize = 0
+                var decoded = false
+                var now: List<String> = emptyList()
+                if (r != null && r.result == 0) {
+                    for (attempt in 1..3) {
+                        delay(if (attempt == 1) 800L else 1_500L)
+                        val lr = call(lib, AmplifiProtocol.CMD_LIB_GET_PRESET_FILE, AmplifiProtocol.u32(AmplifiProtocol.LIVE_PRESET), 10_000)
+                        liveRes = lr?.result; liveSize = lr?.body?.size ?: 0
+                        if (lr != null && lr.result == 0 && lr.body.isNotEmpty()) {
+                            val dec = if (table != null) runCatching { PresetCodec.decode(lr.body, table.names) }.getOrNull() else null
+                            decoded = dec != null
+                            now = dec?.blocks()?.map { it.symbol }.orEmpty()
+                            if (decoded) break
+                        }
+                    }
+                }
+                Log.i(TAG, "reorder test: sent=$reorder load=${r?.result} live=$liveRes size=$liveSize decoded=$decoded now=$now")
                 _loadedFrom.value = index
-                _saveStatus.value = (if (!read) "Stored in slot $index but it could not be loaded back. " else if (now == reorder) "The amp kept the new order: " else "The amp reports a different order: ") +
-                    now.joinToString(" > ") + " (sent: " + reorder.joinToString(" > ") + "). Use Undo to restore the slot."
+                if (decoded) readLivePreset()   // show what the amp has now
+                _saveStatus.value = when {
+                    r == null -> "Stored in slot $index, but the amp did not answer the load command."
+                    r.result != 0 -> "Stored in slot $index, but the amp refused to load it (result ${r.result})."
+                    !decoded -> "Stored in slot $index and loaded, but the live tone could not be read back (read result $liveRes, ${liveSize} bytes, decoded=$decoded)."
+                    now == reorder -> "The amp kept the new order: " + now.joinToString(" > ")
+                    else -> "The amp reports a different order: " + now.joinToString(" > ") + " (sent: " + reorder.joinToString(" > ") + ")"
+                } + " Use Undo to restore the slot."
             }
         }
     }
