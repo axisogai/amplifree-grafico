@@ -339,7 +339,7 @@ fun SignalChainEditorScreen(
     }.let { all ->
         // The amp decides the order by the "after amp" switches on the routing block, not by where the blocks sit in the file.
         val routing = preset?.blocks()?.firstOrNull { it.symbol == ROUTING }
-        fun post(n: Int) = routing?.params?.firstOrNull { it.name == "FX${n}Post" }?.record?.asBool == true
+        fun post(n: Int) = routing?.params?.firstOrNull { it.name.startsWith("FX${n}Post") }?.record?.asBool == true
         fun rank(key: String): Int = when {
             key == KEY_MIX -> 1000
             key == "Amp" -> 10
@@ -358,7 +358,7 @@ fun SignalChainEditorScreen(
         var changed = false
         for (n in 1..4) {
             val at = keys.indexOf("FX$n")
-            val param = routing?.params?.firstOrNull { it.name == "FX${n}Post" } ?: continue
+            val param = routing?.params?.firstOrNull { it.name.startsWith("FX${n}Post") } ?: continue
             if (at < 0 || amp < 0) continue
             val wantPost = at > amp
             if (param.record.asBool != wantPost) { onSetBool(ROUTING, param.name, wantPost); changed = true }
