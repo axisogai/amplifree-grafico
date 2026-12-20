@@ -337,18 +337,33 @@ fun SignalChainEditorScreen(
         for (n in 1..4) if ("FX$n" in present) add(JumpChip(stringResource(R.string.chip_fx, n), "FX$n"))
         if (KEY_MIX in present) add(JumpChip(stringResource(R.string.chip_mix), KEY_MIX))
     }.let { all ->
-        // Chips follow the order of the blocks in the tone; Mix is not a block and stays last.
-        val order = preset?.blocks()?.map { it.symbol }.orEmpty()
-        if (order.isEmpty()) all else all.sortedBy { c -> order.indexOf(c.cardKey).let { if (c.cardKey == KEY_MIX) Int.MAX_VALUE else if (it < 0) Int.MAX_VALUE - 1 else it } }
-    }
-    val blockOrder = preset?.blocks()?.map { it.symbol }.orEmpty()
-    val onReorderChips: ((List<String>) -> Unit)? = onReorderChain?.let { report ->
-        { keys: List<String> ->
-            // The moved chips take, in their new relative order, the places the chips held in the whole chain.
-            val movable = keys.filter { it != KEY_MIX }
-            val queue = movable.iterator()
-            report(blockOrder.map { if (it in movable && queue.hasNext()) queue.next() else it })
+        // The amp decides the order by the "after amp" switches on the routing block, not by where the blocks sit in the file.
+        val routing = preset?.blocks()?.firstOrNull { it.symbol == ROUTING }
+        fun post(n: Int) = routing?.params?.firstOrNull { it.name == "FX${n}Post" }?.record?.asBool == true
+        fun rank(key: String): Int = when {
+            key == KEY_MIX -> 1000
+            key == "Amp" -> 10
+            key == "StudioCab" -> 11
+            key == "LiveCab" -> 12
+            key.startsWith("FX") -> key.drop(2).toIntOrNull()?.let { if (post(it)) 100 + it else it } ?: 500
+            else -> 500
         }
+        all.sortedBy { rank(it.cardKey) }
+    }
+    var snapBack by remember { mutableStateOf(0) }
+    val onReorderChips: ((List<String>) -> Unit)? = { keys: List<String> ->
+        // Only the effects can cross the amp (they switch between before and after it); the rest keeps its place.
+        val amp = keys.indexOf("Amp")
+        val routing = preset?.blocks()?.firstOrNull { it.symbol == ROUTING }
+        var changed = false
+        for (n in 1..4) {
+            val at = keys.indexOf("FX$n")
+            val param = routing?.params?.firstOrNull { it.name == "FX${n}Post" } ?: continue
+            if (at < 0 || amp < 0) continue
+            val wantPost = at > amp
+            if (param.record.asBool != wantPost) { onSetBool(ROUTING, param.name, wantPost); changed = true }
+        }
+        if (!changed) snapBack++
     }
 
     // "Collapse all" folds every card except the master volume, which is a device setting rather
@@ -398,7 +413,7 @@ fun SignalChainEditorScreen(
                 status = status,
                 chips = chips,
                 onReorderChips = onReorderChips,
-                chainRevision = chainRevision,
+                chainRevision = chainRevision + snapBack,
                 wide = wide,
                 allCollapsed = allCollapsed,
                 onToggleCollapseAll = {
